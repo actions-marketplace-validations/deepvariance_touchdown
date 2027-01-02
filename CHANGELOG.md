@@ -52,6 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - When a project has `.bats` files directly in `test` or `tests`, Touchdown runs `bats test` or `bats tests`, preferring `test` when both contain tests. Thanks to @Phoenix0531-sudo
 - Touchdown recognises the tests of Fortran projects with fpm (an `fpm.toml` at the top, with `.f90` or `.F90` files in `test`) and runs `fpm test`. Thanks to @dark-tan-danger
 - When Ollama refuses a cloud model because you are not signed in there, Touchdown says so and names the command. Before, it spoke of a key
+- On a Mac, stopping a command could hang for ever in rare cases, because the system lost the signal that ends it. Touchdown now sends it again until the command is gone
 
 ## 0.16.1 - 2027-01-01
 
