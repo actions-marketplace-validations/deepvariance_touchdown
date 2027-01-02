@@ -861,6 +861,38 @@ fn detects_lua() {
 }
 
 #[test]
+fn detects_fpm() {
+    let t = temp("fpm");
+    let cases: &[(&[&str], Option<&str>)] = &[
+        (&["fpm.toml", "test/a.f90"], Some("fpm test")),
+        (&["fpm.toml", "test/nested/a.F90"], Some("fpm test")),
+        // Files in `src` and `app`, and tests of a downloaded package, are no tests of this project.
+        (&["fpm.toml", "src/a.f90"], None),
+        (&["fpm.toml", "app/main.f90"], None),
+        (&["fpm.toml", "build/dependencies/stdlib/test/a.f90"], None),
+        // Both `fpm.toml` and a test under `test` are needed; other files there do not count.
+        (&["test/a.f90"], None),
+        (&["fpm.toml", "test/readme.txt"], None),
+        // A `test` in a Makefile or justfile still goes first.
+        (&["fpm.toml", "test/a.f90", "Makefile"], Some("make test")),
+        (&["fpm.toml", "test/a.f90", "justfile"], Some("just test")),
+    ];
+    for (i, (files, want)) in cases.iter().enumerate() {
+        let p = t.join(format!("p{i}"));
+        for f in *files {
+            fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+            let text = match *f {
+                "Makefile" => "test:\n\tfpm test\n",
+                "justfile" => "test:\n    fpm test\n",
+                _ => "",
+            };
+            fs::write(p.join(f), text).unwrap();
+        }
+        assert_eq!(check_command(&p).as_deref(), *want, "{files:?}");
+    }
+}
+
+#[test]
 fn detects_nim() {
     let t = temp("nim");
     // (files, text of the .nimble file, expected check)

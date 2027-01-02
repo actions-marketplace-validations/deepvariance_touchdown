@@ -43,6 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - The code map finds the packages, the single-name `use constant` and the subs of Perl files (`.pl`, `.pm`), leaving out the forward declarations, the `use constant { ... }` form and the POD examples. Thanks to @SaltGardenia
 - The code map finds modules, classes, structs, enums, records, aliases, annotations, libs, macros and methods in Crystal files (`.cr`), keeping a trailing `?` or `!` and dropping a leading `self.`. Thanks to @SaltGardenia
 - When a project has `.bats` files directly in `test` or `tests`, Touchdown runs `bats test` or `bats tests`, preferring `test` when both contain tests. Thanks to @Phoenix0531-sudo
+- Touchdown recognises the tests of Fortran projects with fpm (an `fpm.toml` at the top, with `.f90` or `.F90` files in `test`) and runs `fpm test`. Thanks to @dark-tan-danger
 
 ## 0.16.1 - 2027-01-01
 
