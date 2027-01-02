@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## Unreleased
 
+- While the model thinks or answers, the app says something from the field, such as "Huddling", "Reading the defense" or "Heading for the end zone", and something else every few seconds. Commands, tests and edits are still named in plain words
+- The line of an answer that is being written shows bold words, code and links at once, not only when the line is whole
 - Touchdown recognises the tests of Elm projects (an `elm.json` at the top, with a file ending in `.elm` under `tests`) and runs `node_modules/.bin/elm-test` when it exists, otherwise `elm-test`. Thanks to @flaviomartil
 - Touchdown recognises the tests of Clojure projects with Leiningen (a file `project.clj` and at least one file ending in `_test.clj` or `_test.cljc` in `test` or a folder below it) and runs `lein test`. Thanks to @wadeio
 - The code map finds types, constants and functions in Gleam files. Thanks to @SuNeK9

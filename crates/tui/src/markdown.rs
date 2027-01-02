@@ -2,7 +2,7 @@
 
 use crate::style::{accent, bold, code, dim, italic};
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Markdown {
     fence: Option<String>,
 }
