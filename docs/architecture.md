@@ -15,6 +15,8 @@ cli ──► tui ──► core ──► brain
 | `tui` | The full-screen app and the plain output for scripts | `app.rs`, `screen.rs` |
 | `cli` | Arguments, commands, adding providers, JSON output, editors (ACP) | `main.rs`, `setup.rs`, `acp.rs` |
 
+The browser extension is in `extension/chrome`, in plain JavaScript without a build step. The browser starts `touchdown` itself, and both sides speak the protocol in `extension/chrome/protocol.md`. The extension decides what a step on a page may do; `core/src/browser` and `cli/src/chrome.rs` are the other end.
+
 ## One turn
 
 1. `Agent::turn` in `core/src/agent.rs` sends the conversation to the model that `router.rs` picked.

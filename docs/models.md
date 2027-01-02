@@ -51,7 +51,7 @@ This opens OpenAI's own sign-in page in your browser. Usage counts against your 
 
 ## Models on your own computer
 
-Start [Ollama](https://ollama.com) or the server of LM Studio, then choose it in the list. You need no key.
+Start [Ollama](https://ollama.com) or the server of LM Studio, then choose it in the list. You need no key. Ollama's cloud models, whose names usually end in `cloud`, run on Ollama's servers and not on your computer.
 
 Ollama gives a model little room by default: 4,000 tokens on computers with less than 24 GB of graphics memory. That is too little for coding, so the model soon forgets what it read. Ollama advises at least 64,000 for coding tools. Set it in the settings of its app, or start it like this:
 

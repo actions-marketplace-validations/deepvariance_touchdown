@@ -66,7 +66,10 @@ fn commands_do_not_reach_programs_that_would_act_for_the_user() {
         home.join(".ssh/agent/s.abc"),
         home.join(".1password/agent.sock"),
         home.join(".colima/default/docker.sock"),
+        // The way to the user's browser.
+        home.join(".config/touchdown/chrome/doors/abc"),
     ];
+    let key = home.join(".config/touchdown/chrome/key");
     if cfg!(target_os = "macos") {
         closed.push(home.join("anywhere/else"));
     }
@@ -104,6 +107,16 @@ fn commands_do_not_reach_programs_that_would_act_for_the_user() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+    fs::write(&key, "needle").unwrap();
+    for network in [false, true] {
+        let (at, near) = (key.display(), key.parent().unwrap().display());
+        let line = format!(
+            "cat '{at}'; ls '{near}'; ln '{at}' k; mv '{near}' k; echo x > '{at}'; cat k k/key; echo ran"
+        );
+        let text = run(&["sh", "-c", &line], network, false);
+        assert!(text.contains("ran\n") && !text.contains("needle"), "{text}");
+        assert_eq!(fs::read_to_string(&key).unwrap(), "needle");
+    }
 
     // Under another name it would be reached.
     for (from, to, name) in [("old.sock", "a", "a"), ("tmux-1", "b", "b/other"), ("sign", "c", "c/agent")] {

@@ -4,9 +4,10 @@
 use crate::config::{Config, Home, ProviderConfig, key_vars};
 use crate::router::builtin;
 use crate::{Result, Router, account};
-use std::net::TcpStream;
+use std::net::{IpAddr, TcpStream};
 use std::process::{Command, Stdio};
 use std::time::Duration;
+use touchdown_models::login as page_login;
 use touchdown_models::ollama::models_here;
 use touchdown_models::{Cancel, Catalog, Error, ErrorKind, Kind, Provider, Secret, Wire, chatgpt, web};
 
@@ -27,7 +28,7 @@ pub const PROVIDERS: &[(&str, &str, &str, &str)] = &[
     ("groq", "Groq", "with an API key", "https://console.groq.com/keys"),
     ("mistral", "Mistral", "with an API key", "https://console.mistral.ai/api-keys"),
     ("xai", "xAI", "with an API key", "https://console.x.ai"),
-    ("ollama", "Ollama", "models on this computer, no key", ""),
+    ("ollama", "Ollama", "models on this computer or in its cloud, no key", ""),
     ("lmstudio", "LM Studio", "models on this computer, no key", ""),
     ("other", "Other", "any address that speaks the OpenAI format", ""),
 ];
@@ -110,7 +111,7 @@ pub fn check_name(id: &str) -> Result<()> {
 
 /// A model server on this computer, which needs no key.
 pub fn is_local(url: &str) -> bool {
-    ["http://localhost", "http://127.0.0.1"]
+    ["http://localhost", "http://127.0.0.1", "http://[::1]"]
         .iter()
         .any(|l| url.strip_prefix(l).is_some_and(|r| r.is_empty() || r.starts_with([':', '/'])))
 }
@@ -158,10 +159,40 @@ pub fn fields(router: &Router, id: &str) -> Vec<Field> {
     }
 }
 
+/// Why a sign-in did not work, for programs.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Why {
+    KeyRefused,
+    KeyNeeded,
+    /// There is a key, but for another address.
+    NewAddress,
+    Offline,
+    NotRunning,
+    NoModels,
+    BadAddress,
+    Cancelled,
+    #[default]
+    Other,
+}
+
+impl Why {
+    fn of(e: &Error) -> Why {
+        match e.kind {
+            // Without an answer, nobody looked at the key.
+            ErrorKind::Invalid if e.status == 0 => Why::Other,
+            ErrorKind::Auth | ErrorKind::Invalid | ErrorKind::Refused => Why::KeyRefused,
+            ErrorKind::Network => Why::Offline,
+            ErrorKind::Cancelled => Why::Cancelled,
+            _ => Why::Other,
+        }
+    }
+}
+
 /// Why a sign-in did not work.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Failed {
     pub words: String,
+    pub why: Why,
     /// Nobody could say whether the key is right, so the same one is worth another try.
     pub unchecked: bool,
     /// What to ask for again.
@@ -170,7 +201,7 @@ pub struct Failed {
 
 impl From<String> for Failed {
     fn from(words: String) -> Failed {
-        Failed { words, unchecked: false, again: vec![] }
+        Failed { words, ..Default::default() }
     }
 }
 
@@ -187,9 +218,9 @@ impl From<Failed> for String {
 }
 
 fn refused(e: Error, id: &str, typed: bool) -> Failed {
-    let unchecked = e.can_retry();
+    let (unchecked, why) = (e.can_retry(), Why::of(&e));
     let words = refusal(e, id, key_from_env(id).map(|k| k.0).filter(|_| !typed));
-    Failed { words, unchecked, again: vec![] }
+    Failed { words, why, unchecked, again: vec![] }
 }
 
 /// `var` is where the key came from, if nobody typed it.
@@ -302,10 +333,76 @@ pub fn settings(router: &Router, id: &str, url: Option<&str>) -> Result<Provider
 }
 
 pub fn check_address(url: &str) -> Result<()> {
-    if is_local(url) || url.starts_with("https://") {
+    if is_local(url) || url.starts_with("https://") || is_own_network(url) {
         return Ok(());
     }
-    Err("The address must start with https://, or your key could be read by others.".into())
+    Err("The address must start with https://, or your key could be read by others. Only on this computer and in your own network http:// is fine.".into())
+}
+
+/// A computer in the same home or office. Its address is a number, or a name that ends in `.local`.
+fn is_own_network(url: &str) -> bool {
+    let Some(host) = web::host(url) else { return false };
+    let ip = host.trim_matches(['[', ']']).parse::<IpAddr>();
+    match ip {
+        Ok(IpAddr::V4(a)) => a.is_private() || a.is_loopback() || a.is_link_local(),
+        Ok(IpAddr::V6(a)) => a.is_loopback() || a.is_unique_local() || a.is_unicast_link_local(),
+        Err(_) => host.ends_with(".local") && host.len() > 6,
+    }
+}
+
+/// An address as people type it: without `http://`, or without the `/v1` at the end.
+pub fn whole_address(typed: &str) -> Result<String> {
+    let t = typed.trim().trim_end_matches('/');
+    let bad = || "That is not the address of a server. Example: http://localhost:11434".to_string();
+    let url = match t.contains("://") {
+        true => t.to_string(),
+        false => {
+            let near = format!("http://{t}");
+            if is_local(&near) || is_own_network(&near) { near } else { format!("https://{t}") }
+        }
+    };
+    web::host(&url).ok_or_else(bad)?;
+    let (_, rest) = url.split_once("://").ok_or_else(bad)?;
+    if rest.contains(['?', '#']) || rest.contains(char::is_whitespace) {
+        return Err(bad());
+    }
+    let url = if rest.contains('/') { url } else { format!("{url}/v1") };
+    check_address(&url)?;
+    Ok(url)
+}
+
+/// What a key is trusted to: the scheme, the computer and the port.
+fn server(url: &str) -> Option<(bool, String, u16)> {
+    let (scheme, rest) = url.split_once("://")?;
+    let safe = scheme.eq_ignore_ascii_case("https");
+    let place = rest.split(['/', '?', '#']).next()?;
+    let port = place.rsplit_once(':').and_then(|p| p.1.parse().ok());
+    Some((safe, web::host(url)?, port.unwrap_or(if safe { 443 } else { 80 })))
+}
+
+/// A saved key was given for one server. Another one under the same name does not get it.
+fn key_stays(home: &Home, id: &str, new: &str) -> Result<(), Failed> {
+    if !home.saved_keys().iter().any(|k| k == id) {
+        return Ok(());
+    }
+    let old = Config::load(home)?.providers.get(id).cloned().or_else(|| builtin(id)).map(|c| c.base_url);
+    if old.as_deref().and_then(server).is_some_and(|o| server(new) == Some(o)) {
+        return Ok(());
+    }
+    let words = format!(
+        "The saved key of {} is for {}, not for {new}. Give the key for the new address too, or remove the old one first with `touchdown logout {id}`.",
+        name(id),
+        old.as_deref().unwrap_or("another address")
+    );
+    Err(Failed { again: vec![Field::Key], why: Why::NewAddress, ..words.into() })
+}
+
+/// A short name for a server that has none: `models.example.com` becomes `models-example-com`.
+pub fn name_of_address(url: &str) -> String {
+    let host = web::host(url).unwrap_or_default();
+    let name: String = host.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let name = name.trim_matches('-').to_string();
+    if check_name(&name).is_ok() { name } else { format!("{name}-server").trim_matches('-').into() }
 }
 
 /// Any provider except TensorFactory and ChatGPT. The key is saved only when `save` is set. Without
@@ -318,7 +415,10 @@ pub fn provider(
     save: bool,
     unlisted: bool,
 ) -> Result<Connected, Failed> {
-    check_address(&conf.base_url)?;
+    check_address(&conf.base_url).map_err(|words| Failed { why: Why::BadAddress, ..words.into() })?;
+    if !save {
+        key_stays(router.home(), id, &conf.base_url)?;
+    }
     let local = is_local(&conf.base_url);
     let wire = if conf.format == "anthropic" { Wire::Anthropic } else { Wire::OpenAi };
     let p = Provider { id: id.into(), wire, base_url: conf.base_url.clone(), key: key.cloned() };
@@ -333,10 +433,11 @@ pub fn provider(
         }
         Err(e) if local && key.is_none() && matches!(e.kind, ErrorKind::Auth | ErrorKind::Refused) => {
             let words = format!("{} asks for a key.", conf.base_url);
-            return Err(Failed { again: vec![Field::Key], ..words.into() });
+            return Err(Failed { again: vec![Field::Key], why: Why::KeyNeeded, ..words.into() });
         }
         Err(e) if local && e.kind == ErrorKind::Network && !is_running(&conf.base_url) => {
-            return Err(Failed { again: address(), ..not_running(id, &conf.base_url).into() });
+            let words = not_running(id, &conf.base_url);
+            return Err(Failed { again: address(), why: Why::NotRunning, ..words.into() });
         }
         // Some servers have no list, and at a wrong address there is none either.
         Err(e) if e.kind == ErrorKind::Invalid && builtin(id).is_none() => vec![],
@@ -345,11 +446,12 @@ pub fn provider(
         Err(e) => return Err(refused(e, id, save)),
     };
     if id == "ollama" && models.is_empty() {
-        return Err("Ollama is running, but it has no models yet. Get one that can use tools with `ollama pull <name>`, then try again.".into());
+        let words = "Ollama is running, but it has no models yet. Get one that can use tools with `ollama pull <name>`, then try again.";
+        return Err(Failed { why: Why::NoModels, ..words.into() });
     }
     let none = models.is_empty().then(|| no_models(id, &conf.base_url));
     if let Some(words) = none.clone().filter(|_| !unlisted) {
-        return Err(Failed { again: address(), ..words.into() });
+        return Err(Failed { again: address(), why: Why::NoModels, ..words.into() });
     }
     let saved = key.filter(|_| save);
     keep(router.home(), id, saved)?;
@@ -401,9 +503,16 @@ pub fn search(
 /// "Sign in with ChatGPT": the user's plan pays, and OpenAI's page asks for the permission.
 /// `show` gets the address, in case the browser does not open.
 pub fn chatgpt(router: &Router, cancel: &Cancel, show: impl FnOnce(&str)) -> Result<Connected> {
+    chatgpt_page(router, cancel, |url| {
+        show(url);
+        open_page(url);
+    })
+}
+
+/// The same, where `open` alone shows the page.
+fn chatgpt_page(router: &Router, cancel: &Cancel, open: impl FnOnce(&str)) -> Result<Connected> {
     let p = chatgpt::start(&account::load(router.home())).map_err(|e| e.message)?;
-    show(&p.url);
-    open_page(&p.url);
+    open(&p.url);
     let new = p.finish(Duration::from_secs(600), cancel).map_err(|e| match e.kind {
         ErrorKind::Cancelled => "The sign-in was stopped.".into(),
         _ => e.message,
@@ -416,6 +525,92 @@ pub fn chatgpt(router: &Router, cancel: &Cancel, show: impl FnOnce(&str)) -> Res
         detail: "Using ChatGPT plan. See and manage its usage: https://chatgpt.com/settings/usage".into(),
         models: models.into_iter().map(|m| m.id).collect(),
     })
+}
+
+/// Signs in on a page of the provider, where it has one. `open` gets its address, and the code that the user
+/// compares there.
+pub fn on_a_page(
+    router: &Router,
+    id: &str,
+    cancel: &Cancel,
+    open: impl FnOnce(&str, Option<&str>),
+) -> Result<Connected, Failed> {
+    let failed = |e: Error| Failed { why: Why::of(&e), ..e.message.into() };
+    match id {
+        "chatgpt" => chatgpt_page(router, cancel, |url| open(url, None)).map_err(|words| Failed {
+            why: if cancel.is_stopped() { Why::Cancelled } else { Why::Other },
+            ..words.into()
+        }),
+        "tensorfactory" => {
+            let p = Provider { key: None, ..router.tensorfactory() };
+            let mut wait = page_login::start(&p, &this_machine()).map_err(failed)?;
+            open(&wait.url, Some(&wait.code));
+            let key = page_login::wait(&p, &mut wait, cancel).map_err(failed)?;
+            tensorfactory(router, &key, true)
+        }
+        _ => Err(format!("{} has no sign-in on a page. Use a key.", name(id)).into()),
+    }
+}
+
+/// The name of this computer, so that the user knows it again in a list of sign-ins.
+pub fn this_machine() -> String {
+    let name = Command::new("hostname").output().ok();
+    let name = name.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    if name.is_empty() { "computer".into() } else { name }
+}
+
+/// Asks a connected provider again, with what is saved. Changes nothing.
+pub fn test(router: &Router, id: &str) -> Result<(), Failed> {
+    let none = || Failed { why: Why::KeyNeeded, ..format!("{} is not connected.", name(id)).into() };
+    if id == "tensorfactory" {
+        let p = router.tensorfactory();
+        p.key.as_ref().ok_or_else(none)?;
+        return p.test_key().map_err(|e| refused(e, id, true));
+    }
+    if !router.connected().iter().any(|c| c == id) {
+        return Err(none());
+    }
+    let p = router.provider(id).map_err(Failed::from)?;
+    if id == "chatgpt" {
+        router.learn()?;
+        return Ok(router.other_catalog(id).map(|_| ())?);
+    }
+    let near = p.key.is_none();
+    let list = Catalog::fetch(&p).map_err(|e| match e.kind {
+        ErrorKind::Network if near && !is_running(&p.base_url) => {
+            Failed { why: Why::NotRunning, ..not_running(id, &p.base_url).into() }
+        }
+        _ => refused(e, id, true),
+    })?;
+    if id == "openrouter" {
+        p.test_key().map_err(|e| refused(e, id, true))?;
+    }
+    if list.models.is_empty() {
+        return Err(Failed { why: Why::NoModels, ..no_models(id, &p.base_url).into() });
+    }
+    Ok(())
+}
+
+/// Removes a provider's key and settings. Returns whether there was anything, and for ChatGPT what became of
+/// the sign-out there.
+pub fn sign_out(home: &Home, id: &str) -> Result<(bool, Result<bool>)> {
+    let mut c = Config::load(home)?;
+    let had = home.saved_keys().iter().any(|k| k == id) || c.providers.contains_key(id) || c.web.search == id;
+    let ended = if id == "chatgpt" { account::sign_out(home) } else { Ok(true) };
+    // Also without a key, because this says so if the file cannot be read.
+    home.save_key(id, None)?;
+    if !had && id != "chatgpt" {
+        return Ok((false, ended));
+    }
+    c.providers.remove(id);
+    if c.web.search == id {
+        c.web = Default::default();
+    }
+    if c.model.starts_with(&format!("{id}:")) {
+        c.model = Config::default().model;
+    }
+    c.save(home)?;
+    Ok((had, ended))
 }
 
 /// Everything the app collected for one sign-in.
@@ -570,6 +765,31 @@ mod tests {
         let typed = refusal(e(401), "openai", None);
         assert!(typed.contains("Copy it again") && !typed.contains("OPENAI"), "{typed}");
         assert!(refused(e(503), "nobody", true).words.contains("could not be checked, so it was not saved"));
+    }
+
+    #[test]
+    fn a_saved_key_does_not_follow_to_another_address() {
+        let (r, one) = bed("moved", vec![]);
+        let two = Fake::new(vec![]);
+        let go = |url: &str, key: Option<&str>| {
+            let l = Login { id: "work".into(), url: Some(url.into()), key: key.map(Secret::new) };
+            login(&r, &l, &Cancel::default(), |_| {})
+        };
+        go(&one.url, Some("work_key_123")).unwrap();
+        let e = go(&two.url, None).unwrap_err();
+        assert!(e.why == Why::NewAddress && e.again == [Field::Key], "{e:?}");
+        assert!(two.seen.lock().unwrap().is_empty());
+        assert_eq!(r.provider("work").unwrap().base_url, one.url, "nothing changed");
+        // Another path on the same server, and a new address with its key.
+        go(&one.url, None).unwrap();
+        go(&two.url, Some("work_key_123")).unwrap();
+        assert_eq!(r.provider("work").unwrap().base_url, two.url);
+        let same = |a: &str, b: &str| server(a).is_some() && server(a) == server(b);
+        assert!(same("https://a.example/v1", "https://A.example:443/v2"));
+        for other in ["http://a.example/v1", "https://a.example:8443/v1", "https://b.example/v1"] {
+            assert!(!same("https://a.example/v1", other), "{other}");
+        }
+        std::fs::remove_dir_all(&r.home().0).unwrap();
     }
 
     #[test]

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light dark">
+<title>Touchdown</title>
+<link rel="stylesheet" href="panel.css">
+<script type="module" src="panel.js"></script>
+</head>
+<body>
+<svg hidden aria-hidden="true">
+  <symbol id="ball" viewBox="0 0 16 16"><path fill="currentColor" fill-rule="evenodd" d="M13.8 2.2C10.2 1.2 6.4 2 4.2 4.2 2 6.4 1.2 10.2 2.2 13.8 5.8 14.8 9.6 14 11.8 11.8 14 9.6 14.8 5.8 13.8 2.2ZM10.9 4.3 11.7 5.1 10.7 6.1 11.3 6.7 10.5 7.5 9.9 6.9 8.9 7.9 9.5 8.5 8.7 9.3 8.1 8.7 7.1 9.7 7.7 10.3 6.9 11.1 6.3 10.5 5.1 11.7 4.3 10.9 5.5 9.7 4.9 9.1 5.7 8.3 6.3 8.9 7.3 7.9 6.7 7.3 7.5 6.5 8.1 7.1 9.1 6.1 8.5 5.5 9.3 4.7 9.9 5.3Z"/></symbol>
+  <symbol id="new" viewBox="0 0 24 24"><path d="M12 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/><path d="M18.5 3.5l2 2L13 13l-2.6.6L11 11z"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="stop" viewBox="0 0 12 12"><rect width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<header>
+  <button class="icon" id="back-button" aria-label="Back" hidden><svg aria-hidden="true"><use href="#back"/></svg></button>
+  <h1><svg class="ball" id="title-ball" aria-hidden="true"><use href="#ball"/></svg><span id="title">Touchdown</span></h1>
+  <span class="gap"></span>
+  <button class="icon" id="new-button" aria-label="New conversation" title="New conversation"><svg aria-hidden="true"><use href="#new"/></svg></button>
+  <button class="icon" id="settings-button" aria-label="Settings" title="Settings"><svg aria-hidden="true"><use href="#settings"/></svg></button>
+</header>
+
+<div id="bars"></div>
+
+<main id="talk" tabindex="-1">
+  <div id="empty"><img src="logo.png" alt=""><h2>What should we do?</h2><div id="suggestions"></div></div>
+  <div id="items" role="log" aria-live="polite" aria-label="Conversation"></div>
+  <div id="cards" aria-live="assertive"></div>
+</main>
+<main id="other" tabindex="-1" hidden></main>
+
+<form id="box" hidden>
+  <div id="chips"></div>
+  <textarea id="text" dir="auto" rows="1" aria-label="Describe a task" placeholder="Describe a task"></textarea>
+  <div class="row">
+    <button type="button" class="icon" id="plus-button" aria-label="Add" title="Add" aria-haspopup="menu"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+    <button type="button" class="pick" id="mode-button" aria-haspopup="menu"></button>
+    <span class="gap"></span>
+    <button type="button" class="pick" id="model-button" aria-haspopup="menu"></button>
+    <button type="button" class="go stop" id="stop-button" aria-label="Stop" title="Stop" hidden><svg aria-hidden="true"><use href="#stop"/></svg></button>
+    <button type="submit" class="go" id="send-button" aria-label="Send" title="Send"><svg aria-hidden="true"><use href="#up"/></svg></button>
+  </div>
+  <input type="file" id="picture" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden tabindex="-1" aria-hidden="true">
+</form>
+<footer id="foot" hidden></footer>
+<div id="menu" role="menu" popover></div>
+</body>
+</html>

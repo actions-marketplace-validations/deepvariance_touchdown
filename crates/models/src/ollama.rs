@@ -1,5 +1,6 @@
-//! What Ollama says in its own format and not in OpenAI's: how much text a model really gets. Ollama cuts
-//! a longer conversation without a word, so it is worth knowing.
+//! What Ollama says in its own format and not in OpenAI's: how much text a model really gets, and where it
+//! runs. Ollama cuts a longer conversation without a word, and passes some models on to its own servers, so
+//! both are worth knowing.
 
 use crate::Provider;
 use crate::http::agent;
@@ -31,7 +32,6 @@ pub struct Limits {
 pub fn room(p: &Provider, model: &str) -> Result<Option<u64>, No> {
     let v = ask(p, "ps", None)?;
     let list = v["models"].as_array().ok_or(No::Unknown)?;
-    let full = |n: &str| if n.contains(':') { n.to_string() } else { format!("{n}:latest") };
     let same = |m: &&Value| ["name", "model"].iter().any(|k| m[*k].as_str().map(full) == Some(full(model)));
     match list.iter().find(same) {
         Some(m) => m["context_length"].as_u64().filter(|n| *n > 0).map(Some).ok_or(No::Unknown),
@@ -49,6 +49,67 @@ pub fn limits(p: &Provider, model: &str) -> Result<Limits, No> {
         set: v["serving_context_length"].as_u64().filter(|n| *n > 0),
         cloud: v["remote_host"].as_str().is_some_and(|h| !h.is_empty()),
     })
+}
+
+/// Where a model runs. That its server has an address on this computer does not say it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Runs {
+    /// On the computer of the server that was asked.
+    There,
+    /// On Ollama's own servers.
+    Cloud,
+    /// On another server, which has this name.
+    Far(String),
+    Unknown,
+}
+
+/// The models of a server, and where each one runs.
+#[derive(Clone, Debug)]
+pub struct Places(Result<Vec<(String, Runs)>, No>);
+
+/// Asks for all models at once. Only Ollama answers this.
+pub fn places(p: &Provider) -> Places {
+    let list = ask(p, "tags", None).and_then(|v| {
+        let all = v["models"].as_array().ok_or(No::Unknown)?;
+        let full = all.iter().filter_map(|m| Some((full(m["name"].as_str()?), runs(m))));
+        Ok(full.collect())
+    });
+    Places(list)
+}
+
+fn runs(m: &Value) -> Runs {
+    let said = |k: &str| m[k].as_str().filter(|x| !x.is_empty());
+    match (said("remote_host"), said("remote_model")) {
+        (None, None) => Runs::There,
+        (None, _) => Runs::Cloud,
+        (Some(url), _) => match crate::web::host(url) {
+            Some(h) if h != "ollama.com" && !h.ends_with(".ollama.com") => Runs::Far(h),
+            _ => Runs::Cloud,
+        },
+    }
+}
+
+/// Ollama itself sends every model with such a name to its servers, also if a model here has that name.
+fn named_cloud(model: &str) -> bool {
+    let tag = model.rsplit_once(':').map(|x| x.1.trim().to_lowercase());
+    tag.is_some_and(|t| t == "cloud" || t.ends_with("-cloud") && !t.contains('/'))
+}
+
+impl Places {
+    /// `ollama`: the server is known to be Ollama, even if it does not answer.
+    pub fn of(&self, model: &str, ollama: bool) -> Runs {
+        let listed = |l: &Vec<(String, Runs)>| l.iter().find(|m| m.0 == full(model)).map(|m| m.1.clone());
+        match self.0.as_ref().ok().and_then(listed) {
+            Some(r) if r != Runs::There => r,
+            _ if (ollama || self.0.is_ok()) && named_cloud(model) => Runs::Cloud,
+            r => r.unwrap_or(Runs::Unknown),
+        }
+    }
+}
+
+/// Without a tag, Ollama means this one.
+fn full(name: &str) -> String {
+    if name.contains(':') { name.into() } else { format!("{name}:latest") }
 }
 
 /// How many models for code a server on this computer has. `None` when nobody answers at once.

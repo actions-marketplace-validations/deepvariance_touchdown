@@ -342,6 +342,8 @@ impl Game {
             brain.refresh().map_err(|e| e.to_string())?;
         }
         Tools::new(Setup {
+            foreign: Default::default(),
+            bare: false,
             root: root.into(),
             brain,
             router: self.router.clone(),
@@ -363,7 +365,6 @@ impl Game {
             // The answer to "without a sandbox?" belongs to the user's folder, also in a copy.
             base: self.root.clone(),
             boxed: self.boxed,
-            outside: Default::default(),
             programs: None,
         })
     }

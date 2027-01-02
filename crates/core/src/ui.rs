@@ -34,6 +34,20 @@ pub enum Event {
         /// The whole file before and after, for editors that show changes themselves.
         change: Option<std::sync::Arc<Change>>,
     },
+    /// One of several steps in the running call. `at` is its own number; `ok` is `None` when it begins,
+    /// and `why` says what went wrong.
+    Part {
+        id: u64,
+        at: u64,
+        title: String,
+        ok: Option<bool>,
+        why: String,
+    },
+    /// The question with this title and detail was answered somewhere else.
+    Unask {
+        title: String,
+        detail: String,
+    },
     /// The running tool makes a picture or video of this shape (width / height).
     Making {
         id: u64,
