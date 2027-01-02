@@ -1,5 +1,5 @@
 {
   "name": "touchdown-ref",
-  "version": "0.16.2",
+  "version": "0.17.0",
   "description": "Checks finished work with your project's own tests, and says whether the change broke them or they failed before. No model, no key."
 }

@@ -79,7 +79,7 @@ impl Program {
             std::thread::sleep(Duration::from_millis(20));
         }
         self.group.stop();
-        let _ = self.child.wait();
+        crate::shell::reap(&mut self.child);
         self.world.wait();
         self.look(act)
     }

@@ -4,6 +4,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## Unreleased
 
+## 0.17.0 - 2027-01-02
+
+- Touchdown can work in your own browser. With the extension you give it a task in a side panel, choose the model and see each step. It reads pages, clicks, fills in forms, compares and collects, on several websites and in every profile where you want it. It opens its own tabs in the background. If you look at a website when you press Send, it gets that tab too, unless you remove it first. Stop ends the work at once. Models can be added in the panel, without a terminal. In Auto it goes on by itself. It asks you before payments, closing an account and lasting access for others where it recognises them, and before a message whose words or recipient you did not give. If a page changes such a form after your yes, you are asked again. Passwords, card numbers and codes are left to you. A terminal session can use the browser too: `/chrome`. It is tested with Chrome on a Mac. Edge, Brave, Chromium and Linux should work too, but are not tested yet. What it cannot do is listed in [The browser](docs/chrome.md). Start with `touchdown chrome`, and see [The browser](docs/chrome.md). The extension is not in the Chrome Web Store yet: Google reviews it first, and the link that the command shows works after that
 - While the model thinks or answers, the app says something from the field, such as "Huddling", "Reading the defense" or "Heading for the end zone", and something else every few seconds. Commands, tests and edits are still named in plain words
 - The line of an answer that is being written shows bold words, code and links at once, not only when the line is whole
 - Touchdown recognises the tests of Elm projects (an `elm.json` at the top, with a file ending in `.elm` under `tests`) and runs `node_modules/.bin/elm-test` when it exists, otherwise `elm-test`. Thanks to @flaviomartil
@@ -48,8 +51,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - The code map finds modules, classes, structs, enums, records, aliases, annotations, libs, macros and methods in Crystal files (`.cr`), keeping a trailing `?` or `!` and dropping a leading `self.`. Thanks to @SaltGardenia
 - When a project has `.bats` files directly in `test` or `tests`, Touchdown runs `bats test` or `bats tests`, preferring `test` when both contain tests. Thanks to @Phoenix0531-sudo
 - Touchdown recognises the tests of Fortran projects with fpm (an `fpm.toml` at the top, with `.f90` or `.F90` files in `test`) and runs `fpm test`. Thanks to @dark-tan-danger
-- Touchdown can work in your own browser. With the extension you give it a task in a side panel, choose the model and see each step. It reads pages, clicks, fills in forms, compares and collects, on several websites and in every profile where you want it. It opens its own tabs in the background. If you look at a website when you press Send, it gets that tab too, unless you remove it first. Stop ends the work at once. Models can be added in the panel, without a terminal. In Auto it goes on by itself. It asks you before payments, closing an account and lasting access for others where it recognises them, and before a message whose words or recipient you did not give. If a page changes such a form after your yes, you are asked again. Passwords, card numbers and codes are left to you. A terminal session can use the browser too: `/chrome`. It is tested with Chrome on a Mac. Edge, Brave, Chromium and Linux should work too, but are not tested yet. What it cannot do is listed in [The browser](docs/chrome.md)
 - When Ollama refuses a cloud model because you are not signed in there, Touchdown says so and names the command. Before, it spoke of a key
+- On a Mac, stopping a command could hang for ever in rare cases, because the system lost the signal that ends it. Touchdown now sends it again until the command is gone
 
 ## 0.16.1 - 2027-01-01
 
