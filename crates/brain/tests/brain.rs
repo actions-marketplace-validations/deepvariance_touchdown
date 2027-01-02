@@ -829,6 +829,30 @@ fn detects_crystal() {
 }
 
 #[test]
+fn detects_rebar3() {
+    let t = temp("rebar3");
+    let cases: &[(&[&str], Option<&str>)] = &[
+        (&["rebar.config", "test/a_tests.erl"], Some("rebar3 eunit")),
+        (&["rebar.config", "test/a_tests.erl", "test/a_SUITE.erl"], Some("rebar3 eunit")),
+        (&["rebar.config", "test/nested/a_tests.erl"], None),
+        (&["rebar.config", "test/a_SUITE.erl"], None),
+        (&["rebar.config", "src/a.erl"], None),
+        (&["test/a_tests.erl"], None),
+        (&["rebar.config", "test/a_tests.erl", "Makefile"], Some("make test")),
+        (&["rebar.config", "test/a_tests.erl", "justfile"], Some("just test")),
+    ];
+    for (i, (files, want)) in cases.iter().enumerate() {
+        let p = t.join(format!("p{i}"));
+        for f in *files {
+            fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+            let runs = ["Makefile", "justfile"].contains(f);
+            fs::write(p.join(f), if runs { "test:\n\trebar3 eunit\n" } else { "" }).unwrap();
+        }
+        assert_eq!(check_command(&p).as_deref(), *want, "{files:?}");
+    }
+}
+
+#[test]
 fn detects_leiningen() {
     let t = temp("leiningen");
     let cases: &[(&[&str], Option<&str>)] = &[
