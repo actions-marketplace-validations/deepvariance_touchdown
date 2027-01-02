@@ -448,6 +448,48 @@ fn notes_carry_a_date_and_the_brief_counts_what_it_drops() {
 }
 
 #[test]
+fn detects_bats() {
+    let t = temp("bats");
+    let p = t.join("p");
+    let runner = "test/bats/bin/bats";
+    let vendored_test = "test/bats/self.bats";
+    for file in ["cart.bats", "test/helper.bash", runner, vendored_test, "tests/unit/cart.bats"] {
+        let path = p.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "").unwrap();
+        assert_eq!(check_command(&p), None, "{file}");
+    }
+
+    fs::write(p.join("tests/cart.bats"), "").unwrap();
+    assert_eq!(check_command(&p).as_deref(), Some("bats tests"));
+    fs::write(p.join("test/cart.bats"), "").unwrap();
+    assert_eq!(check_command(&p).as_deref(), Some("bats test"));
+    fs::remove_file(p.join("tests/cart.bats")).unwrap();
+    assert_eq!(check_command(&p).as_deref(), Some("bats test"));
+}
+
+#[test]
+fn existing_checks_take_precedence_over_bats() {
+    let t = temp("bats-precedence");
+    let p = t.join("p");
+    fs::create_dir(p.join("test")).unwrap();
+    fs::write(p.join("test/cart.bats"), "").unwrap();
+    fs::create_dir(p.join("build")).unwrap();
+    let ctest = "cmake --build build && ctest --test-dir build --output-on-failure";
+    for (file, contents, expected) in [
+        ("Makefile", "test:\n", "make test"),
+        ("justfile", "test:\n", "just test"),
+        ("package.json", r#"{"scripts":{"test":"vitest run"}}"#, "npm test"),
+        ("Cargo.toml", "[package]\n", "cargo test -q"),
+        ("build/CTestTestfile.cmake", "", ctest),
+    ] {
+        fs::write(p.join(file), contents).unwrap();
+        assert_eq!(check_command(&p).as_deref(), Some(expected), "{file}");
+        fs::remove_file(p.join(file)).unwrap();
+    }
+}
+
+#[test]
 fn detects_just() {
     let t = temp("just");
     let cases = [
@@ -787,7 +829,7 @@ fn detects_crystal() {
 }
 
 #[test]
-fn detect_leiningen() {
+fn detects_leiningen() {
     let t = temp("leiningen");
     let cases: &[(&[&str], Option<&str>)] = &[
         (&["project.clj", "test/t_test.clj", "test/t_test.cljc"], Some("lein test")),
@@ -798,12 +840,19 @@ fn detect_leiningen() {
         (&["test/t_test.clj"], None),
         (&["project.clj", "test/shop/helper.clj"], None),
         (&["project.clj", "test/something_test.cljs"], None),
+        (&["project.clj", "test/t_test.clj", "Makefile"], Some("make test")),
+        (&["project.clj", "test/t_test.clj", "justfile"], Some("just test")),
     ];
     for (i, (files, want)) in cases.iter().enumerate() {
         let p = t.join(format!("p{i}"));
         for f in *files {
             fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
-            fs::write(p.join(f), if *f == "Makefile" { "test:\n\tcrystal spec\n" } else { "" }).unwrap();
+            let text = match *f {
+                "Makefile" => "test:\n\tlein test\n",
+                "justfile" => "test:\n    lein test\n",
+                _ => "",
+            };
+            fs::write(p.join(f), text).unwrap();
         }
         assert_eq!(check_command(&p).as_deref(), *want, "{files:?}");
     }
@@ -834,6 +883,38 @@ fn detects_lua() {
 "
             } else {
                 ""
+            };
+            fs::write(p.join(f), text).unwrap();
+        }
+        assert_eq!(check_command(&p).as_deref(), *want, "{files:?}");
+    }
+}
+
+#[test]
+fn detects_fpm() {
+    let t = temp("fpm");
+    let cases: &[(&[&str], Option<&str>)] = &[
+        (&["fpm.toml", "test/a.f90"], Some("fpm test")),
+        (&["fpm.toml", "test/nested/a.F90"], Some("fpm test")),
+        // Files in `src` and `app`, and tests of a downloaded package, are no tests of this project.
+        (&["fpm.toml", "src/a.f90"], None),
+        (&["fpm.toml", "app/main.f90"], None),
+        (&["fpm.toml", "build/dependencies/stdlib/test/a.f90"], None),
+        // Both `fpm.toml` and a test under `test` are needed; other files there do not count.
+        (&["test/a.f90"], None),
+        (&["fpm.toml", "test/readme.txt"], None),
+        // A `test` in a Makefile or justfile still goes first.
+        (&["fpm.toml", "test/a.f90", "Makefile"], Some("make test")),
+        (&["fpm.toml", "test/a.f90", "justfile"], Some("just test")),
+    ];
+    for (i, (files, want)) in cases.iter().enumerate() {
+        let p = t.join(format!("p{i}"));
+        for f in *files {
+            fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+            let text = match *f {
+                "Makefile" => "test:\n\tfpm test\n",
+                "justfile" => "test:\n    fpm test\n",
+                _ => "",
             };
             fs::write(p.join(f), text).unwrap();
         }

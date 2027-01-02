@@ -4,7 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## Unreleased
 
-- Touchdown recognises the tests of Clojure with Leiningen (a file `project.clj` and at least one file ending in `_test.clj` or `_test.cljc` in `test` or a folder below it) and runs `lein test`. Thanks to @wadeio
+- Touchdown recognises the tests of Clojure projects with Leiningen (a file `project.clj` and at least one file ending in `_test.clj` or `_test.cljc` in `test` or a folder below it) and runs `lein test`. Thanks to @wadeio
+- The code map finds types, constants and functions in Gleam files. Thanks to @SuNeK9
 - Touchdown recognises the tests of Solidity projects (a `foundry.toml` with `.t.sol` files in `test`) and runs `forge test`. Thanks to @Siamkhan121
 - Touchdown recognises the tests of Lua projects (a `.busted` file or a `.rockspec` at the top, with `_spec.lua` files in `spec`) and runs `busted`. Thanks to @SaltGardenia
 - Touchdown recognises the tests of OCaml projects (a `dune-project` with a `dune` file using `(test`, `(tests` or `(inline_tests`) and runs `dune test`. Thanks to @nirvagold
@@ -42,6 +43,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Failed tests of Perl projects are counted and shown by name with their file, also to the model, and `touchdown ref` can compare them with those that failed before. Thanks to @Kswami3
 - The code map finds the packages, the single-name `use constant` and the subs of Perl files (`.pl`, `.pm`), leaving out the forward declarations, the `use constant { ... }` form and the POD examples. Thanks to @SaltGardenia
 - The code map finds modules, classes, structs, enums, records, aliases, annotations, libs, macros and methods in Crystal files (`.cr`), keeping a trailing `?` or `!` and dropping a leading `self.`. Thanks to @SaltGardenia
+- When a project has `.bats` files directly in `test` or `tests`, Touchdown runs `bats test` or `bats tests`, preferring `test` when both contain tests. Thanks to @Phoenix0531-sudo
+- Touchdown recognises the tests of Fortran projects with fpm (an `fpm.toml` at the top, with `.f90` or `.F90` files in `test`) and runs `fpm test`. Thanks to @dark-tan-danger
 
 ## 0.16.1 - 2027-01-01
 

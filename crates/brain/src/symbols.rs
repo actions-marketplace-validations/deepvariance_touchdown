@@ -117,6 +117,11 @@ const RULES: &[Rules] = &[
         pattern: r"^\s*(?:bare)?module\s+([A-Za-z_]\w*)|^\s*abstract\s+type\s+([A-Za-z_]\w*)|^\s*(?:(?:\w+\.)?@\w+\s+)*(?:mutable\s+)?struct\s+([A-Za-z_]\w*)|^\s*(?:(?:\w+\.)?@\w+\s+)*function\s+(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*!?)(?:[\s({]|$)|^\s*macro\s+([A-Za-z_]\w*!?)",
     },
     Rules {
+        name: "Gleam",
+        extensions: &["gleam"],
+        pattern: r"^(?:pub\s+)?(?:(?:opaque\s+)?type|const|fn)\s+([A-Za-z_]\w*)",
+    },
+    Rules {
         name: "Perl",
         extensions: &["pl", "pm"],
         // Only a name in column one, so that the POD examples and a `sub` inside
@@ -1370,6 +1375,41 @@ end program main
   nil)
 "#;
         assert_eq!(names("cart.clj", text), ["*cart*", "x", "label", "cart->items", "save!"]);
+    }
+
+    #[test]
+    fn gleam() {
+        let text = r#"
+/// pub type Example { Example }
+pub type Item {
+  Item(name: String, price: Int)
+}
+pub opaque type Cart {
+  Cart(items: List(Item))
+}
+pub const max_items = 10
+pub fn total(cart: Cart) -> Int {
+  let Cart(items) = cart
+  list.fold(items, 0, fn(sum, item) { sum + item.price })
+}
+// fn skipped() { 0 }
+fn half(x: Int) -> Int { x / 2 }
+"#;
+        assert_eq!(language(Path::new("cart.gleam")), Some("Gleam"));
+        assert_eq!(names("cart.gleam", text), ["Item", "Cart", "max_items", "total", "half"]);
+
+        let text = r#"
+type Status {
+  Empty
+  Full(Int)
+}
+const limit = 1
+pub opaque type Id { Id(Int) }
+const question = "What
+  type of thing
+  is this?"
+"#;
+        assert_eq!(names("a.gleam", text), ["Status", "limit", "Id", "question"]);
     }
 
     #[test]
