@@ -146,11 +146,8 @@ fn near_check(root: &Path) -> Option<String> {
         return Some("crystal spec".into());
     }
     if has("elm.json") && any_file(&root.join("tests"), 8, |n, _| n.ends_with(".elm")) {
-        let command = if has("node_modules/.bin/elm-test") {
-            "node_modules/.bin/elm-test"
-        } else {
-            "elm-test"
-        };
+        let command =
+            if has("node_modules/.bin/elm-test") { "node_modules/.bin/elm-test" } else { "elm-test" };
         return Some(command.into());
     }
     // Fortran with fpm: an `fpm.toml` at the top and a `.f90` or `.F90` test under `test`. Files in `src`, `app`
