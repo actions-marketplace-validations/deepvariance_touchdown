@@ -41,7 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Failed tests of Perl projects are counted and shown by name with their file, also to the model, and `touchdown ref` can compare them with those that failed before. Thanks to @Kswami3
 - The code map finds the packages, the single-name `use constant` and the subs of Perl files (`.pl`, `.pm`), leaving out the forward declarations, the `use constant { ... }` form and the POD examples. Thanks to @SaltGardenia
 - The code map finds modules, classes, structs, enums, records, aliases, annotations, libs, macros and methods in Crystal files (`.cr`), keeping a trailing `?` or `!` and dropping a leading `self.`. Thanks to @SaltGardenia
-- When a project has `.bats` files directly in `test` or `tests`, Touchdown runs `bats test` or `bats tests`, preferring `test` when both contain tests.
+- When a project has `.bats` files directly in `test` or `tests`, Touchdown runs `bats test` or `bats tests`, preferring `test` when both contain tests. Thanks to @Phoenix0531-sudo
 
 ## 0.16.1 - 2027-01-01
 
