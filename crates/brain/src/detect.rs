@@ -145,6 +145,17 @@ fn near_check(root: &Path) -> Option<String> {
     if has("shard.yml") && any_file(&root.join("spec"), 8, |n, _| n.ends_with("_spec.cr")) {
         return Some("crystal spec".into());
     }
+    // Fortran with fpm: an `fpm.toml` at the top and a `.f90` or `.F90` test under `test`. Files in `src`, `app`
+    // and downloaded packages under `build` are not tests, and a `test` in a Makefile or justfile goes first.
+    let fortran_test = |n: &str| n.ends_with(".f90") || n.ends_with(".F90");
+    if has("fpm.toml") && any_file(&root.join("test"), 8, |n, _| fortran_test(n)) {
+        return Some("fpm test".into());
+    }
+    if has("project.clj")
+        && any_file(&root.join("test"), 8, |n, _| n.ends_with("_test.clj") || n.ends_with("_test.cljc"))
+    {
+        return Some("lein test".into());
+    }
     // Busted runs the `_spec.lua` files under `spec`, and a `.busted` file or a `.rockspec` beside it says that
     // the project uses it. A rockspec in a folder of its own says nothing about these tests.
     let rockspec = fs::read_dir(root).is_ok_and(|entries| {
@@ -207,7 +218,15 @@ fn near_check(root: &Path) -> Option<String> {
             return Some("deno test".into());
         }
     }
-    has("build/CTestTestfile.cmake").then(|| ctest.into())
+    if has("build/CTestTestfile.cmake") {
+        return Some(ctest.into());
+    }
+    for dir in ["test", "tests"] {
+        if any_file(&root.join(dir), 1, |name, _| name.ends_with(".bats")) {
+            return Some(format!("bats {dir}"));
+        }
+    }
+    None
 }
 
 /// Whether a `deno.json` or `deno.jsonc` defines a top-level `test` task under `tasks`.
