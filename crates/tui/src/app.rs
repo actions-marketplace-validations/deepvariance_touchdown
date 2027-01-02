@@ -300,6 +300,8 @@ pub struct App<W: Write> {
     spots: Vec<(usize, String, usize)>,
     suggest: usize,
     frame: usize,
+    /// Which words the working line begins with. It goes on by one with each task.
+    play: u64,
     leaving: Option<Instant>,
     /// Esc was pressed once with nothing to stop.
     back: Option<Instant>,
@@ -374,6 +376,9 @@ impl<W: Write> App<W> {
             spots: vec![],
             suggest: 0,
             frame: 0,
+            play: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |t| t.as_secs()),
             leaving: None,
             back: None,
             copied: None,
@@ -1765,6 +1770,7 @@ impl<W: Write> App<W> {
 
     fn send(&mut self, job: Job, activity: &str) {
         self.v.busy = Some(Instant::now());
+        self.play = self.play.wrapping_add(1);
         self.ended = State::Idle;
         self.v.activity = activity.into();
         // Connecting a model is not the work yet, so what was offered still is.
@@ -2970,7 +2976,9 @@ impl<W: Write> App<W> {
             f.push(String::new());
         }
         if !self.v.text.trim().is_empty() {
-            f.extend(wrap(&self.v.text, cols.saturating_sub(4)).iter().map(|l| format!("  {l}")));
+            // The line is not whole yet, so what it means for the ones after it does not count.
+            let shown = self.v.markdown.clone().line(&self.v.text);
+            f.extend(wrap(&shown, cols.saturating_sub(4)).iter().map(|l| format!("  {l}")));
             f.push(String::new());
         }
         if let Some((p, t)) = &self.v.revealing {
@@ -3021,7 +3029,8 @@ impl<W: Write> App<W> {
         }
         if let (Some(b), true) = (self.v.busy, self.v.running.is_empty() && self.asking.is_empty()) {
             let clock = dim(&format!("{} · esc stops", time(b.elapsed().as_secs())));
-            f.push(format!("  {}", ends(&format!("{spin} {}", self.v.activity), &clock, cols - 4)));
+            let doing = crate::words::working(&self.v.activity, self.play, b.elapsed().as_secs());
+            f.push(format!("  {}", ends(&format!("{spin} {doing}"), &clock, cols - 4)));
         } else if self.ready.is_none() && !self.quit && head.is_empty() && self.asking.is_empty() {
             f.push(format!("  {spin} {}", dim("Reading the project")));
         }
@@ -5835,6 +5844,32 @@ for line in sys.stdin:
         let words: Vec<&str> = list.split_whitespace().collect();
         assert_eq!(words, ["a.txt", "+2", "-1", "b.txt", "+2", "p.png"]);
         assert!(s.contains("changed") && s.contains("p.png"), "{s}");
+    }
+
+    #[test]
+    fn an_answer_looks_right_while_it_is_written() {
+        let mut b = Bed::new("half", vec![], Mode::Auto);
+        b.until(|a| a.ready.is_some());
+        b.app.show_user("what can you do?");
+        (b.app.v.busy, b.app.v.activity) = (Some(Instant::now()), "Thinking".into());
+        let look = |b: &mut Bed| {
+            b.app.draw();
+            b.see()
+        };
+        b.app.play = 0;
+        assert!(look(&mut b).contains("Huddling"));
+        b.app.agent(Event::Text("- Fix bugs\n- **Build features** with `touchdown`, such".into()));
+        let s = look(&mut b);
+        assert!(s.contains("- Build features with touchdown, such") && !s.contains("**"), "{s}");
+        assert!(s.contains("Carrying the ball") && !s.contains("Huddling"), "{s}");
+        // What is half written says nothing yet about the lines after it.
+        b.app.agent(Event::Text("\n```".into()));
+        look(&mut b);
+        b.app.agent(Event::Text("sh\nls **\n```\n**bold**".into()));
+        let s = look(&mut b);
+        assert!(s.contains("ls **") && s.contains("bold") && !s.contains("**bold"), "{s}");
+        b.app.agent(Event::Writing("shell".into()));
+        assert!(look(&mut b).contains("Preparing a command"));
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 `touchdown doctor` says whether it works. Without it, nothing holds back the tests and commands that run, so it is worth the minute.
 
-1. Install `bubblewrap`: `sudo apt install bubblewrap` on Debian and Ubuntu, `sudo dnf install bubblewrap` on Fedora. On NixOS, add `pkgs.bubblewrap` to `environment.systemPackages`.
+1. Install `bubblewrap`: `sudo apt install bubblewrap` on Debian and Ubuntu, `sudo dnf install bubblewrap` on Fedora, `sudo pacman -S bubblewrap` on Arch Linux. On NixOS, add `pkgs.bubblewrap` to `environment.systemPackages`.
 2. Ubuntu 24.04 and newer also need a rule for AppArmor, because they let only programs with such a rule make a sandbox. These two commands add it, and it stays after a restart:
 
    ```sh
