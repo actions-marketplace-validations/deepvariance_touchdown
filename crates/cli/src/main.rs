@@ -16,6 +16,7 @@ macro_rules! eprintln {
 
 mod acp;
 mod args;
+mod chrome;
 mod json;
 mod pick;
 mod setup;
@@ -74,6 +75,8 @@ Media
 Extend
   touchdown apps                 set up Blender, HyperFrames or video editing, or remove it:
                                  choose from the list, or apps add <name>, apps remove <name>
+  touchdown chrome               let Touchdown work in your browser; chrome remove takes it back,
+                                 chrome log shows what it did there
   touchdown plugin list | add <folder or git address> | accept <name> | remove <name>
   touchdown skills               list skills
   touchdown skills add <link>    add one: a GitHub link, owner/repo, or a line with npx skills add
@@ -185,6 +188,7 @@ const COMMANDS: &[&str] = &[
     "doctor",
     "bench",
     "acp",
+    "chrome",
     "help",
 ];
 
@@ -214,6 +218,15 @@ fn ok() -> Res {
 }
 
 fn start(raw: Vec<String>) -> Res {
+    // A browser starts us with the address of the extension that wants to talk, and nothing else.
+    if let Some(from) = raw.first().filter(|w| w.starts_with("chrome-extension://")) {
+        if *from != touchdown_core::browser::setup::origin() {
+            return Err("This extension is not Touchdown's.".into());
+        }
+        chrome::run();
+        return ok();
+    }
+    touchdown_core::browser::setup::note_program();
     let mut a = Args::parse(raw)?;
     // Editors sign in by adding `login` to the command that they know: `touchdown acp login`.
     if a.words.len() > 1 && a.words[0] == "acp" && a.words[1] == "login" {
@@ -279,6 +292,7 @@ fn start(raw: Vec<String>) -> Res {
     match command.as_str() {
         "run" => run(router, o, &a),
         "ref" => referee(router, o, &a),
+        "chrome" => browser(&home, &a),
         "acp" => {
             acp::run(home, config);
             ok()
@@ -562,6 +576,11 @@ fn app(router: Arc<Router>, o: Options, first: Option<String>) -> Res {
         return Err("The app needs a terminal. For scripts, use: touchdown run \"task\"".into());
     }
     config::project_root(&o.dir)?;
+    if let Ok(program) = std::env::current_exe() {
+        for s in touchdown_core::browser::setup::refresh(router.home(), &program) {
+            eprintln!("{}", red(&clean(&s)));
+        }
+    }
     touchdown_tui::run(router, o, first)?;
     ok()
 }
@@ -954,6 +973,69 @@ fn add_skills(home: &Home, words: &[String]) -> Res {
     ok()
 }
 
+/// A question of the app, on the lines of a shell.
+fn show(q: &Question) {
+    let cols = crossterm::terminal::size().map_or(80, |s| s.0 as usize).clamp(20, 100);
+    println!("{}\n", bold(&clean(&q.title)));
+    for l in clean(&q.detail).lines() {
+        let l = touchdown_tui::style::wrap(l, cols - 4);
+        println!("  {}\n", l.join("\n  "));
+    }
+    if !q.reason.is_empty() {
+        println!("  {}\n", dim(&clean(&q.reason)));
+    }
+}
+
+/// The connection with the user's browser: sets it up, removes it, or shows what was done with it.
+fn browser(home: &Home, a: &Args) -> Res {
+    use touchdown_core::browser::{log, setup as chrome, there};
+    match a.words.first().map(String::as_str) {
+        Some("log") => {
+            let all = log::read(home);
+            if all.is_empty() {
+                println!("Nothing was done in a browser in the last 30 days.");
+            }
+            all.iter().for_each(|l| println!("{}", clean(&log::line(l))));
+            return ok();
+        }
+        Some("remove") => {
+            if !chrome::is_set_up(home) {
+                println!("Touchdown is not connected with a browser.");
+                return ok();
+            }
+            show(&chrome::farewell(home));
+            if !(a.has("yes") || setup::yes("Remove it?", false)) {
+                return Err("Nothing was removed.".into());
+            }
+            println!("{}", clean(&chrome::remove_and_say(home)?));
+            return ok();
+        }
+        Some(w) => return Err(format!("`{w}` is not a command for chrome: remove or log.")),
+        None => {}
+    }
+    if chrome::is_set_up(home) {
+        // The user asks for it here, so this program takes the place of the copy, also with the same version.
+        let program = std::env::current_exe().map_err(|e| e.to_string())?;
+        chrome::renew(home, &program)?;
+        let all = there::who(home);
+        match all.is_empty() {
+            true => println!("Touchdown is set up for your browser. {}", chrome::next_steps()),
+            false => all.iter().for_each(|t| println!("{} {} is connected.", green("✓"), clean(&t.name()))),
+        }
+        return ok();
+    }
+    // A command of the agent could open a terminal of its own and answer there. The sandbox prevents that.
+    if !sandbox::available() {
+        return Err("Nothing was set up. Without a sandbox, a command of the agent could answer here for you. Open Touchdown and type /chrome there.".into());
+    }
+    show(&chrome::offer(home)?);
+    if !setup::yes("Connect it?", false) {
+        return Err("Nothing was set up. It needs your yes in a terminal.".into());
+    }
+    println!("{}", clean(&chrome::install_and_say(home)?));
+    ok()
+}
+
 /// Ready-made connections: lists them, sets one up or removes it.
 fn apps(router: &Router, dir: &Path, a: &Args) -> Res {
     use touchdown_core::apps::{APPS, find, places};
@@ -985,15 +1067,7 @@ fn apps(router: &Router, dir: &Path, a: &Args) -> Res {
         _ => app.is_on(home),
     };
     let agrees = |q: &Question| {
-        let cols = crossterm::terminal::size().map_or(80, |s| s.0 as usize).clamp(20, 100);
-        println!("{}\n", bold(&clean(&q.title)));
-        for l in clean(&q.detail).lines() {
-            let l = touchdown_tui::style::wrap(l, cols - 4);
-            println!("  {}\n", l.join("\n  "));
-        }
-        if !q.reason.is_empty() {
-            println!("  {}\n", dim(&clean(&q.reason)));
-        }
+        show(q);
         remove && a.has("yes") || setup::yes(if remove { "Remove it?" } else { "Set it up?" }, false)
     };
     if remove {

@@ -24,7 +24,7 @@
 | `Ctrl+Z` | go back to the shell; `fg` returns |
 | `@file` | add a file or picture |
 | `Ctrl+V` | add a picture from the clipboard, such as a screenshot. Paste text as usual |
-| `/` | list the commands, such as `/model`, `/login`, `/diff`, `/undo`, `/copy` for the last answer, `/skills`, `/apps` and `/help` |
+| `/` | list the commands, such as `/model`, `/login`, `/diff`, `/undo`, `/copy` for the last answer, `/skills`, `/apps`, `/chrome` for [your browser](chrome.md) and `/help` |
 | Mouse wheel, `Page Up`, `Page Down` | scroll |
 | Drag with the mouse | copy text |
 | `Ctrl+D` | leave, when nothing is typed |

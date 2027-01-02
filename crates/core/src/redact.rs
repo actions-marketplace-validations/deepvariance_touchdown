@@ -13,7 +13,7 @@ pub struct Redactor {
 /// Secrets that arrive while the program runs, such as renewed tokens. They count for every `Redactor`.
 static LEARNED: RwLock<Vec<String>> = RwLock::new(Vec::new());
 
-pub(crate) fn learn(secret: &str) {
+pub fn learn(secret: &str) {
     if secret.len() >= 8 && !LEARNED.read().unwrap().iter().any(|s| s == secret) {
         LEARNED.write().unwrap().push(secret.into());
     }

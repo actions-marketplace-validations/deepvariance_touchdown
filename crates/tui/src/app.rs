@@ -52,6 +52,7 @@ const COMMANDS: &[(&str, &str)] = &[
     ("/compact", "shorten a long conversation"),
     ("/skills", "list skills, or add one: /skills add <GitHub link>"),
     ("/apps", "set up Blender, HyperFrames or video editing, or remove it"),
+    ("/chrome", "let this conversation use your browser; off, or remove"),
     ("/brain", "what is remembered about this project"),
     ("/help", "keys and commands"),
     ("/quit", "leave"),
@@ -1601,6 +1602,18 @@ impl<W: Write> App<W> {
                     r.note = clean(&text);
                 }
             }
+            Event::Part { id, title, ok, .. } => {
+                if let Some(r) = self.v.running.iter_mut().find(|r| r.id == id) {
+                    r.note = if ok == Some(false) { String::new() } else { clean(&title) };
+                }
+            }
+            Event::Unask { title, detail } => {
+                // Its sender goes with it, so whoever waits hears that nobody answered here.
+                self.asking.retain(|a| a.q.title != title || a.q.detail != detail);
+                if let Some(a) = self.asking.first_mut() {
+                    a.since = Instant::now();
+                }
+            }
             Event::Making { id, what, prompt, shape, label } => {
                 if let Some(r) = self.v.running.iter_mut().find(|r| r.id == id) {
                     let prompt = clean(&prompt).replace('\n', " ");
@@ -1774,12 +1787,12 @@ impl<W: Write> App<W> {
         self.ended = State::Idle;
         self.v.activity = activity.into();
         // Connecting a model is not the work yet, so what was offered still is.
-        if !matches!(job, Job::Login(_) | Job::App(..) | Job::Model(_)) {
+        if !matches!(job, Job::Login(_) | Job::App(..) | Job::Chrome(_) | Job::Model(_)) {
             self.v.ideas.clear();
             self.v.chosen = None;
         }
         // Another model, the tests, a command or a shorter history do not change what is left to do.
-        let aside = matches!(job, Job::Login(_) | Job::App(..) | Job::Model(_));
+        let aside = matches!(job, Job::Login(_) | Job::App(..) | Job::Chrome(_) | Job::Model(_));
         if !aside && !matches!(job, Job::Check | Job::Own(_) | Job::Shorten) {
             self.unfinished = false;
         }
@@ -2082,6 +2095,7 @@ impl<W: Write> App<W> {
             }
             "skills" | "skill" => self.skills(args),
             "apps" | "app" => self.apps(args),
+            "chrome" => self.send(Job::Chrome(args.trim().into()), "Looking for your browser"),
             "brain" => {
                 let t = {
                     let tools = &self.ready.as_ref().unwrap().tools;
@@ -2387,7 +2401,7 @@ impl<W: Write> App<W> {
         for (id, _) in found {
             let known = connect::key_from_env(id).is_some();
             if let Some(row) = p.all.iter_mut().find(|r| r.0 == *id && !known) {
-                row.1 = offer(connect::name(id), "running on this computer, free");
+                row.1 = offer(connect::name(id), "running on this computer");
             }
         }
         if fresh && p.at == 0 && p.filter.is_empty() {
@@ -3371,7 +3385,10 @@ fn typed(text: &str) -> String {
 
 /// Advice for the command line, as it is done inside the app.
 fn here(e: &str) -> String {
-    clean(e).replace("`touchdown login", "`/login").replace("`touchdown apps", "`/apps")
+    clean(e)
+        .replace("`touchdown login", "`/login")
+        .replace("`touchdown apps", "`/apps")
+        .replace("`touchdown chrome", "`/chrome")
 }
 
 /// `7` is how the sign for Ctrl+_ arrives, which many terminals send for Ctrl+- too.
@@ -4772,6 +4789,32 @@ mod tests {
     }
 
     #[test]
+    fn the_browser_is_connected_only_after_a_yes() {
+        use touchdown_core::browser::setup;
+        let mut b = Bed::new("chrome", vec![Reply::text("hello")], Mode::Auto);
+        b.runs("hi");
+        let says = |b: &mut Bed, line: &str| {
+            b.write(line);
+            b.key(KeyCode::Enter);
+            b.until(|a| a.v.busy.is_none());
+            b.see().split_whitespace().collect::<Vec<_>>().join(" ")
+        };
+        assert!(says(&mut b, "/chrome off").contains("does not use a browser"));
+        assert!(says(&mut b, "/chrome remove").contains("not connected with a browser"));
+        // The made-up home has no browser, or one that another test put there: then it asks, and hears no.
+        b.write("/chrome");
+        b.key(KeyCode::Enter);
+        b.until(|a| a.v.busy.is_none() || !a.asking.is_empty());
+        if !b.app.asking.is_empty() {
+            std::thread::sleep(Duration::from_millis(650));
+            b.key(KeyCode::Char('n'));
+            b.until(|a| a.v.busy.is_none());
+        }
+        assert!(!setup::is_set_up(&Home(b.dir.join("home"))));
+        assert!(!b.app.router.home().path("chrome/touchdown").exists());
+    }
+
+    #[test]
     fn a_connection_works_in_the_same_conversation_and_goes_again() {
         use std::os::unix::fs::PermissionsExt;
         // Where the lines break does not matter here.
@@ -5395,6 +5438,8 @@ for line in sys.stdin:
         let (now, all) = at(&app).unwrap();
         assert_eq!(now, "ollama");
         assert_eq!(all.iter().filter(|x| x.1.contains("running on this computer")).count(), 2);
+        // Ollama has models of its cloud too, and those can cost something.
+        assert!(!all.iter().any(|x| x.1.contains("free")), "{all:?}");
         assert!(app.v.busy.is_none(), "nothing connects without Enter");
         // Not under the user's hands: neither after a key, nor when the answer is late.
         app.pick_provider();

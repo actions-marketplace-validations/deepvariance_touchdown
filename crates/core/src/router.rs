@@ -5,10 +5,11 @@ use crate::pictures::Pictures;
 use crate::{Result, account};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant, SystemTime};
 use touchdown_models::{
-    Cancel, Catalog, Delta, Error, Kind, Message, ModelInfo, Provider, Reply, Request, Secret, Wire, ollama,
+    Cancel, Catalog, Delta, Error, ErrorKind, Kind, Message, ModelInfo, Provider, Reply, Request, Secret,
+    Wire, ollama, ollama::Runs, web,
 };
 
 /// How hard the work is; `Auto` maps these to models.
@@ -24,6 +25,9 @@ const USUAL: u64 = 128_000;
 
 /// Below this, a model has forgotten the first file before it has read the third.
 const LITTLE: u64 = 32_000;
+
+/// How long an answer about where models run is used. Several are often described at once.
+const PLACES: Duration = Duration::from_secs(2);
 
 /// What Ollama said about a model.
 #[derive(Clone, Copy, Default)]
@@ -56,6 +60,18 @@ impl Target {
     }
 }
 
+/// The names of the providers that the user agreed to in one browser profile. The browser changes it while
+/// a conversation runs.
+pub type Agreed = Arc<RwLock<Vec<String>>>;
+
+/// Some of its models are run by companies that may keep what they get, or train on it. So pages from the
+/// user's own browser go there only after a yes. Also found when it was added under another name.
+fn needs_yes(p: &Provider) -> Option<&'static str> {
+    let there = web::host(&p.base_url);
+    let theirs = there.is_some_and(|h| h == "tensorfactory.ai" || h.ends_with(".tensorfactory.ai"));
+    (p.is_tensorfactory() || theirs).then_some("TensorFactory")
+}
+
 pub struct Router {
     home: Home,
     pub config: RwLock<Config>,
@@ -65,9 +81,13 @@ pub struct Router {
     test: Option<Provider>,
     spent: Mutex<f64>,
     rooms: Mutex<HashMap<String, Room>>,
+    /// Where the models of each server run.
+    places: Mutex<HashMap<String, (Instant, ollama::Places)>>,
     told: AtomicBool,
     /// What the user pasted. Every agent can be sent a message with it.
     pub pictures: Pictures,
+    /// The browser profiles whose pages are in the conversation. `None` when there are no pages in it.
+    pages: Mutex<Option<Vec<Agreed>>>,
     /// Held while the user is asked about the spending limit.
     pub(crate) limit: Mutex<()>,
 }
@@ -82,8 +102,10 @@ impl Router {
             test: None,
             spent: Mutex::new(0.0),
             rooms: Default::default(),
+            places: Default::default(),
             told: Default::default(),
             pictures: Pictures::default(),
+            pages: Mutex::default(),
             limit: Mutex::default(),
         }
     }
@@ -95,6 +117,93 @@ impl Router {
         config.presets.balanced = "t/balanced".into();
         config.presets.best = "t/best".into();
         Router { test: Some(provider), ..Router::new(home, config) }
+    }
+
+    /// A model for people: its name, and who runs it.
+    pub fn describe(&self, choice: &str) -> serde_json::Value {
+        let Ok(t) = self.target(choice, Level::Balanced) else {
+            return serde_json::json!({"id": choice, "name": choice, "provider": "", "local": false,
+                "ask": false});
+        };
+        let name = t.info.id.rsplit('/').next().unwrap_or(&t.info.id).to_string();
+        let name = match choice {
+            "auto" | "fast" | "balanced" | "best" => {
+                format!("{}{}", choice[..1].to_uppercase(), &choice[1..])
+            }
+            _ => name,
+        };
+        let ask = needs_yes(&t.provider);
+        let mut provider = ask.unwrap_or(crate::connect::name(&t.provider.id)).to_string();
+        let here = !t.provider.is_tensorfactory() && crate::connect::is_local(&t.provider.base_url);
+        let (mut local, mut runs) = (false, None);
+        if here || t.provider.id == "ollama" {
+            match self.runs(&t) {
+                Runs::There => local = here,
+                // Also if the user gave this Ollama another name.
+                Runs::Cloud => (provider, runs) = (crate::connect::name("ollama").into(), Some("cloud")),
+                Runs::Far(host) => provider = host,
+                Runs::Unknown => runs = here.then_some("unknown"),
+            }
+        }
+        let mut v = serde_json::json!({"id": choice, "name": name, "provider": provider, "local": local,
+            "ask": ask.is_some()});
+        if let Some(r) = runs {
+            v["runs"] = r.into();
+        }
+        v
+    }
+
+    /// Where a model runs, as its server says. Ollama passes some models on to its own servers, and other
+    /// programs on this computer may do the same with no word about it.
+    fn runs(&self, t: &Target) -> Runs {
+        let mut all = self.places.lock().unwrap();
+        let p = &t.provider;
+        if all.get(&p.base_url).is_none_or(|x| x.0.elapsed() > PLACES) {
+            let now = ollama::places(p);
+            all.insert(p.base_url.clone(), (Instant::now(), now));
+        }
+        all[&p.base_url].1.of(&t.info.id, p.id == "ollama")
+    }
+
+    /// From now on the conversation holds pages of this browser profile. Without a profile nobody knows
+    /// whose they are, as after an old conversation was opened again.
+    pub fn holds_pages(&self, of: Option<&Agreed>) {
+        let mut all = self.pages.lock().unwrap();
+        let all = all.get_or_insert_default();
+        if let Some(a) = of.filter(|a| !all.iter().any(|x| Arc::ptr_eq(x, a))) {
+            all.push(a.clone());
+        }
+    }
+
+    /// The profile in which an old conversation goes on answers for the pages in it.
+    pub(crate) fn goes_on_in(&self, of: &Agreed) {
+        if self.pages.lock().unwrap().is_some() {
+            self.holds_pages(Some(of));
+        }
+    }
+
+    /// The conversation is empty again.
+    pub(crate) fn forget_pages(&self) {
+        *self.pages.lock().unwrap() = None;
+    }
+
+    /// The name of the provider if it may not get this conversation, because pages are in it and the user
+    /// has not agreed. Looked at before every request, whoever makes it.
+    pub fn closed_to(&self, p: &Provider) -> Option<&'static str> {
+        let name = needs_yes(p)?;
+        let pages = self.pages.lock().unwrap();
+        let of = pages.as_ref()?;
+        let agreed = |a: &Agreed| a.read().unwrap().iter().any(|n| n == name);
+        (of.is_empty() || !of.iter().all(agreed)).then_some(name)
+    }
+
+    pub(crate) fn may_get_pages(&self, p: &Provider) -> Result<(), Error> {
+        self.closed_to(p).map_or(Ok(()), |name| {
+            let why = format!(
+                "This conversation holds text from pages in your browser. Agree in Touchdown's panel there before {name} gets it, or choose another model."
+            );
+            Err(Error::new(ErrorKind::Invalid, why))
+        })
     }
 
     pub fn home(&self) -> &Home {
@@ -383,14 +492,38 @@ impl Router {
         cancel: &Cancel,
         on: &mut dyn FnMut(Delta),
     ) -> Result<Reply, Error> {
+        self.may_get_pages(&t.provider)?;
         // A provider refuses the whole request when its model cannot see, so pictures from earlier stay here.
         let seen = if t.info.sees_images { None } else { without_pictures(req.messages) };
         let req = &Request { messages: seen.as_deref().unwrap_or(req.messages), ..*req };
-        let reply = t.provider.complete(req, cancel, on)?;
+        let reply = t.provider.complete(req, cancel, on).map_err(|e| self.at_ollama(t, e))?;
         self.charge(t.info.cost(&reply.usage));
         // Now it is loaded. Asked each time, because the user may have given it more room.
         self.measure(t, true);
         Ok(reply)
+    }
+
+    /// Ollama asks nobody for a key. A refusal means that the user is not signed in to its cloud, or that
+    /// something stands in front of it.
+    fn at_ollama(&self, t: &Target, e: Error) -> Error {
+        let p = &t.provider;
+        let ollama = p.id == "ollama";
+        if e.kind != ErrorKind::Auth || !ollama && !crate::connect::is_local(&p.base_url) {
+            return e;
+        }
+        let model = &t.info.id;
+        let message = match self.runs(t) {
+            Runs::Cloud => format!(
+                "Ollama runs {model} on its own servers and needs you to sign in. Run `ollama signin` in a terminal, then try again."
+            ),
+            // The key of the user can only be at fault if the model is not in the cloud.
+            r if ollama && (p.key.is_none() || r == Runs::Unknown) => format!(
+                "Ollama refused this request. If {model} runs on Ollama's servers, sign in with `ollama signin` in a terminal. If not, something at {} asks for a key.",
+                p.base_url
+            ),
+            _ => return e,
+        };
+        Error { message, code: "ollama_signin".into(), ..e }
     }
 
     /// Asks Ollama how much room the model has. No other provider is asked, and one that does not know
@@ -486,4 +619,51 @@ pub fn builtin(id: &str) -> Option<ProviderConfig> {
         _ => return None,
     };
     Some(ProviderConfig { base_url: url.into(), format: format.into(), ..Default::default() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whose_models_need_a_yes() {
+        let at = |id: &str, url: &str| Provider {
+            id: id.into(),
+            base_url: url.into(),
+            ..Provider::tensorfactory(None)
+        };
+        for p in [
+            at("tensorfactory", "http://127.0.0.1:9/v1"),
+            at("mine", "https://api.tensorfactory.ai/v1"),
+            at("mine", "https://API.TensorFactory.ai:443/v1"),
+        ] {
+            assert_eq!(needs_yes(&p), Some("TensorFactory"), "{}", p.base_url);
+        }
+        for url in
+            ["http://localhost:11434/v1", "https://nottensorfactory.ai", "https://tensorfactory.ai.test"]
+        {
+            assert_eq!(needs_yes(&at("mine", url)), None, "{url}");
+        }
+    }
+
+    #[test]
+    fn every_profile_whose_pages_are_there_must_have_agreed() {
+        let dir = std::env::temp_dir().join(format!("td-pages-{}", std::process::id()));
+        let tf = Provider::tensorfactory(None);
+        let r = Router::for_test(Home(dir), Config::default(), tf.clone());
+        let (yes, no): (Agreed, Agreed) = (Agreed::default(), Agreed::default());
+        yes.write().unwrap().push("TensorFactory".into());
+        assert!(r.closed_to(&tf).is_none(), "no pages");
+        r.goes_on_in(&no);
+        assert!(r.closed_to(&tf).is_none(), "a browser alone is no page");
+        r.holds_pages(None);
+        assert!(r.closed_to(&tf).is_some(), "nobody knows whose");
+        r.goes_on_in(&yes);
+        assert!(r.closed_to(&tf).is_none());
+        r.holds_pages(Some(&no));
+        r.holds_pages(Some(&yes));
+        assert!(r.closed_to(&tf).is_some(), "the pages of the first profile are still there");
+        r.forget_pages();
+        assert!(r.closed_to(&tf).is_none());
+    }
 }

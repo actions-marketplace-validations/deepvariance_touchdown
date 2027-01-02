@@ -1,10 +1,10 @@
 //! Conversations on disk: one `.jsonl` file each, only ever added to.
 
 use crate::Result;
-use crate::agent::{RAN, WENT_ON};
+use crate::agent::{PICTURES, RAN, WENT_ON};
 use crate::checkpoint::{lock, unlock};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -55,6 +55,11 @@ enum Line {
     },
     /// Opened again in one window that knows everything up to here.
     Again,
+    /// The conversation got something from pages of these sites in the user's browser. It counts from the
+    /// start to the end, whatever is shortened or taken back.
+    Read {
+        sites: Vec<String>,
+    },
     /// The model from here on. None is the one that every new conversation gets.
     Model {
         model: Option<String>,
@@ -123,6 +128,20 @@ fn lines(file: &[u8]) -> Vec<Line> {
     all
 }
 
+/// A message as it is kept: without the text and the pictures of pages from the user's browser. Those can be
+/// letters and accounts, and a project folder is copied and shared.
+fn for_disk(m: &Message) -> Message {
+    match m {
+        Message::Tool { id, name, text } if name == "browser" => {
+            Message::Tool { id: id.clone(), name: name.clone(), text: crate::tools::without_pages(text) }
+        }
+        Message::User { text, .. } if text == PICTURES => {
+            Message::User { text: text.clone(), images: vec![] }
+        }
+        m => m.clone(),
+    }
+}
+
 /// Names a message by what it says. So a file that somebody edited can never give another one in its place.
 /// It is saved, so it must stay the same in every version. The hasher of Rust itself does not promise that.
 fn mark(m: &Message) -> u64 {
@@ -135,6 +154,8 @@ pub struct Session {
     pub id: String,
     /// The model that the user chose for this conversation.
     pub(crate) model: Option<String>,
+    /// The sites whose pages were in it at any time.
+    pub(crate) sites: BTreeSet<String>,
     file: Option<File>,
     /// Names this window if the conversation was open in another one already.
     by: Option<String>,
@@ -156,6 +177,7 @@ pub struct Point {
 struct Replay {
     system: String,
     model: Option<String>,
+    sites: BTreeSet<String>,
     said: Vec<Said>,
     /// With the window that asked, and how many messages there were.
     points: Vec<(Point, String, usize)>,
@@ -197,7 +219,7 @@ impl Replay {
                     | Line::Reset { by: b, .. }
                     | Line::Turn { by: b, .. }
                     | Line::Added { by: b, .. } => b != by && opened.is_none_or(|o| n > o),
-                    Line::Also { .. } | Line::Again => true,
+                    Line::Also { .. } | Line::Again | Line::Read { .. } => true,
                     _ => false,
                 };
                 n += 1;
@@ -231,6 +253,7 @@ impl Replay {
                 self.said.extend(old.into_iter().filter(|s| s.window != w && s.at >= since));
             }
             Line::Model { model } => self.model = model.clone(),
+            Line::Read { sites } => self.sites.extend(sites.iter().cloned()),
             Line::Also { by } => {
                 self.shared = true;
                 self.opened.insert(by.clone(), self.count);
@@ -348,7 +371,7 @@ impl Session {
     }
 
     fn new(id: String, file: Option<File>, by: Option<String>) -> Session {
-        Session { id, model: None, file, by, has: HashSet::new(), torn: false }
+        Session { id, model: None, sites: BTreeSet::new(), file, by, has: HashSet::new(), torn: false }
     }
 
     fn write(&mut self, line: &Line) {
@@ -375,7 +398,7 @@ impl Session {
     }
 
     pub fn add(&mut self, m: &Message) {
-        self.write(&Line::Message { message: m.clone(), by: self.by.clone() });
+        self.write(&Line::Message { message: for_disk(m), by: self.by.clone() });
     }
 
     /// Notes the model for the next start, if it is another one than before.
@@ -383,6 +406,15 @@ impl Session {
         if self.model.as_ref() != model {
             self.model = model.cloned();
             self.write(&Line::Model { model: self.model.clone() });
+        }
+    }
+
+    /// Notes sites that are not in the file yet.
+    pub(crate) fn has_read(&mut self, sites: Vec<String>) {
+        let new: Vec<String> = sites.into_iter().filter(|s| !self.sites.contains(s)).collect();
+        if !new.is_empty() {
+            self.sites.extend(new.iter().cloned());
+            self.write(&Line::Read { sites: new });
         }
     }
 
@@ -498,9 +530,9 @@ impl Session {
 
     /// Notes that the conversation was shortened to these messages.
     pub fn reset(&mut self, messages: &[Message]) {
-        let piece = |m: &Message| match self.has.get(&mark(m)) {
-            Some(id) => Piece::Old(*id),
-            None => Piece::New(m.clone()),
+        let piece = |m: &Message| {
+            let m = for_disk(m);
+            self.has.get(&mark(&m)).map_or(Piece::New(m), |id| Piece::Old(*id))
         };
         let messages = messages.iter().map(piece).collect();
         self.write(&Line::Short { messages, by: self.by.clone() });
@@ -532,7 +564,7 @@ impl Session {
         s.has = all.iter().flat_map(Line::messages).map(mark).collect();
         let r = Replay::read(&all);
         let messages = r.messages(None);
-        s.model = r.model;
+        (s.model, s.sites) = (r.model, r.sites);
         Ok((s, r.system, messages))
     }
 

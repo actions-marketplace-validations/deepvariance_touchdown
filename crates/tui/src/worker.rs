@@ -7,6 +7,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 use touchdown_core::apps::{App, Places};
+use touchdown_core::browser::setup;
+use touchdown_core::browser::there::{self, There};
 use touchdown_core::checkpoint::{Checkpoints, Cut, CutShort, Old};
 use touchdown_core::connect::{self, Connected, Login};
 use touchdown_core::fetch::Found;
@@ -106,6 +108,8 @@ pub enum Job {
     Login(Login),
     /// Asks, then sets up a ready-made connection, or with `true` removes it.
     App(&'static App, bool),
+    /// The user's own browser: connect, `off` or `remove`.
+    Chrome(String),
 }
 
 pub struct Link(pub mpsc::Sender<Msg>);
@@ -247,6 +251,60 @@ fn arrange(
     }
 }
 
+/// `/chrome`: sets the connection up at the first time, and then lets this conversation use the browser.
+fn chrome(
+    router: &Router,
+    agent: &Agent,
+    args: &str,
+    cancel: &Cancel,
+    ui: &dyn Ui,
+) -> Result<String, String> {
+    let home = router.home();
+    let now = agent.tools.browser.read().unwrap().is_some();
+    if matches!(args, "off" | "remove") {
+        if args == "remove" {
+            if !setup::is_set_up(home) {
+                return Ok("Touchdown is not connected with a browser.".into());
+            }
+            if ui.ask(&setup::farewell(home)) != Answer::Yes {
+                return Ok("Nothing was changed.".into());
+            }
+        }
+        agent.tools.set_browser(None);
+        return match args {
+            "remove" => setup::remove_and_say(home),
+            _ if now => Ok("This conversation does not use the browser any more.".into()),
+            _ => Ok("This conversation does not use a browser.".into()),
+        };
+    }
+    if !setup::is_set_up(home) {
+        return match ui.ask(&setup::offer(home)?) {
+            Answer::Yes => setup::install_and_say(home),
+            _ => Ok("Nothing was changed.".into()),
+        };
+    }
+    let all = there::who(home);
+    let want = args.to_lowercase();
+    let fits: Vec<_> = all.iter().filter(|t| t.name().to_lowercase().contains(&want)).collect();
+    let names = |all: Vec<&There>| all.iter().map(|t| t.name()).collect::<Vec<_>>().join(", ");
+    match (&fits[..], all.is_empty()) {
+        (_, true) => Err(there::advice(home)),
+        ([one], _) => {
+            // The old connection ends first: one conversation uses one browser.
+            agent.tools.set_browser(None);
+            let b = there::connect(home, one, agent.session_id(), agent.root(), cancel)?;
+            agent.tools.set_browser(Some(b));
+            Ok(format!("This conversation can use {} now. /chrome off ends that.", one.name()))
+        }
+        ([], _) => Err(format!("There is no browser `{args}`. Connected: {}.", names(all.iter().collect()))),
+        (many, _) => Ok(format!(
+            "Several are connected: {}. Say which one, such as /chrome {}.",
+            names(many.to_vec()),
+            many[0].profile
+        )),
+    }
+}
+
 pub fn spawn(
     router: Arc<Router>,
     o: Options,
@@ -286,6 +344,7 @@ pub fn spawn(
                     new.choice = agent.choice.clone();
                     new.inbox = agent.inbox.clone();
                     new.usage = agent.usage;
+                    new.tools.set_browser(agent.tools.browser.read().unwrap().clone());
                     *agent = new;
                     // Without the history, because it is on the screen already.
                     Some(Box::new(Ready { history: vec![], earlier: vec![], ..ready(agent) }))
@@ -373,6 +432,11 @@ pub fn spawn(
                     }
                     Msg::App(r.map(|t| t.unwrap_or("Nothing was changed.".into())), fresh)
                 }
+                Job::Chrome(args) => {
+                    let r = chrome(&router, &agent, &args, &cancel, &*link);
+                    let _ = tx.send(Msg::Agent(Event::Status(agent.status())));
+                    Msg::Say(r)
+                }
                 Job::Check => {
                     let ok = agent.tools.run_check().is_some_and(|c| c.ok);
                     let _ = agent.tools.brain.lock().unwrap().refresh();
@@ -422,7 +486,10 @@ pub fn spawn(
                     };
                     match make(&router, &cancel, &link, o) {
                         Ok(a) => {
+                            let browser = agent.tools.browser.read().unwrap().clone();
                             agent = a;
+                            agent.is_the_only_one();
+                            agent.tools.set_browser(browser);
                             Msg::Ready(ready(&mut agent))
                         }
                         Err(e) => Msg::Say(Err(e)),

@@ -5,12 +5,13 @@ use crate::{Args, Res, ok};
 use std::io::{IsTerminal, Read, Write};
 use std::path::Path;
 use std::process::Command;
+use touchdown_core::browser::{setup as chrome, there};
 use touchdown_core::config::{Config, Home, project_root};
 use touchdown_core::connect::{self, Connected, Field, PROVIDERS, key_from_env};
 use touchdown_core::mcp::ServerConfig;
 use touchdown_core::router::{Level, Router};
 use touchdown_core::rules::Rules;
-use touchdown_core::{account, sandbox, signin};
+use touchdown_core::{sandbox, signin};
 use touchdown_models::{Cancel, Provider, Secret, login as sign_in};
 use touchdown_tui::style::{bold, clean, dim, green, red, yellow};
 
@@ -139,13 +140,7 @@ fn tensorfactory(home: &Home, a: &Args) -> Res {
 /// Signs in on the TensorFactory page instead of pasting a key.
 fn browser() -> Result<Secret, String> {
     let open = Provider::tensorfactory(None);
-    let machine = Command::new("hostname")
-        .output()
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
-    let mut p = sign_in::start(&open, if machine.is_empty() { "computer" } else { &machine })
-        .map_err(|e| e.message)?;
+    let mut p = sign_in::start(&open, &connect::this_machine()).map_err(|e| e.message)?;
     println!("Your code is {}", bold(&clean(&p.code)));
     println!("Check that it matches in your browser, then approve it:\n  {}", clean(&p.url));
     connect::open_page(&p.url);
@@ -254,16 +249,13 @@ fn other(home: &Home, a: &Args, id: &str) -> Res {
 }
 
 pub fn logout(home: &Home, name: &str) -> Res {
-    let mut c = Config::load(home)?;
+    let c = Config::load(home)?;
     let saved = home.saved_keys();
     let has = |id: &str| saved.iter().any(|k| k == id) || c.providers.contains_key(id) || c.web.search == id;
     // `login` writes names in small letters. In a file that somebody wrote by hand it can be different.
     let small = name.to_lowercase();
     let id = if has(name) { name } else { &small };
-    let had = has(id);
-    let ended = if id == "chatgpt" { account::sign_out(home) } else { Ok(true) };
-    // Also without a key, because this says so if the file cannot be read.
-    home.save_key(id, None)?;
+    let (had, ended) = connect::sign_out(home, id)?;
     if !had && id != "chatgpt" {
         let mut t = format!("There is no saved key for `{}`, so nothing was removed.", clean(name));
         if !saved.is_empty() {
@@ -274,14 +266,6 @@ pub fn logout(home: &Home, name: &str) -> Res {
         }
         return Err(t);
     }
-    c.providers.remove(id);
-    if c.web.search == id {
-        c.web = Default::default();
-    }
-    if c.model.starts_with(&format!("{id}:")) {
-        c.model = Config::default().model;
-    }
-    c.save(home)?;
     match id {
         "chatgpt" if ended? => println!("Signed out of ChatGPT."),
         "chatgpt" => println!("You were not signed in with ChatGPT."),
@@ -300,6 +284,23 @@ fn still_used(home: &Home, id: &str) -> Option<String> {
     }
     let shared = id == "tensorfactory" && home.key(id, None).is_some();
     shared.then(|| "The key in ~/.config/tensorfactory/api_key is still there and will still be used.".into())
+}
+
+/// Whether the browser extension can reach us, and what is connected now.
+fn browser_line(home: &Home) -> Result<String, String> {
+    if !chrome::is_set_up(home) {
+        return Ok("not connected; `touchdown chrome` connects one".into());
+    }
+    let wrong = chrome::problems(home);
+    if !wrong.is_empty() {
+        return Err(wrong.join(" "));
+    }
+    let now: Vec<String> = there::who(home).iter().map(|t| t.name()).collect();
+    let version = chrome::version(home).unwrap_or_default();
+    Ok(match now.is_empty() {
+        true => format!("set up with Touchdown {version}; no profile lets a terminal use it now"),
+        false => format!("set up with Touchdown {version}; for terminals now: {}", now.join(", ")),
+    })
 }
 
 /// `mistake`: why the settings could not be read.
@@ -350,6 +351,7 @@ pub fn doctor(router: &Router, dir: &Path, mistake: Option<String>) -> Res {
     for id in router.connected() {
         line(router.other_catalog(&id).map(|c| connect::model_count(c.models.len())), &id, false);
     }
+    line(browser_line(home), "browser", false);
     if let Some((name, ..)) = router.search_service() {
         line(Ok(name), "web search", false);
     }

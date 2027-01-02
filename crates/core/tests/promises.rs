@@ -117,6 +117,8 @@ const ALLOWED: &[&str] = &[
     "app.tavily.com",
     "auth.openai.com",
     "chatgpt.com",
+    // Only shown to the user, by `touchdown chrome`: the page of the extension.
+    "chromewebstore.google.com",
     "console.anthropic.com",
     "console.groq.com",
     "console.mistral.ai",
