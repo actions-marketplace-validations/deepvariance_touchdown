@@ -448,6 +448,48 @@ fn notes_carry_a_date_and_the_brief_counts_what_it_drops() {
 }
 
 #[test]
+fn detects_bats() {
+    let t = temp("bats");
+    let p = t.join("p");
+    let runner = "test/bats/bin/bats";
+    let vendored_test = "test/bats/self.bats";
+    for file in ["cart.bats", "test/helper.bash", runner, vendored_test, "tests/unit/cart.bats"] {
+        let path = p.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "").unwrap();
+        assert_eq!(check_command(&p), None, "{file}");
+    }
+
+    fs::write(p.join("tests/cart.bats"), "").unwrap();
+    assert_eq!(check_command(&p).as_deref(), Some("bats tests"));
+    fs::write(p.join("test/cart.bats"), "").unwrap();
+    assert_eq!(check_command(&p).as_deref(), Some("bats test"));
+    fs::remove_file(p.join("tests/cart.bats")).unwrap();
+    assert_eq!(check_command(&p).as_deref(), Some("bats test"));
+}
+
+#[test]
+fn existing_checks_take_precedence_over_bats() {
+    let t = temp("bats-precedence");
+    let p = t.join("p");
+    fs::create_dir(p.join("test")).unwrap();
+    fs::write(p.join("test/cart.bats"), "").unwrap();
+    fs::create_dir(p.join("build")).unwrap();
+    let ctest = "cmake --build build && ctest --test-dir build --output-on-failure";
+    for (file, contents, expected) in [
+        ("Makefile", "test:\n", "make test"),
+        ("justfile", "test:\n", "just test"),
+        ("package.json", r#"{"scripts":{"test":"vitest run"}}"#, "npm test"),
+        ("Cargo.toml", "[package]\n", "cargo test -q"),
+        ("build/CTestTestfile.cmake", "", ctest),
+    ] {
+        fs::write(p.join(file), contents).unwrap();
+        assert_eq!(check_command(&p).as_deref(), Some(expected), "{file}");
+        fs::remove_file(p.join(file)).unwrap();
+    }
+}
+
+#[test]
 fn detects_just() {
     let t = temp("just");
     let cases = [

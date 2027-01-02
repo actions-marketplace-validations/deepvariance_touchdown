@@ -207,7 +207,15 @@ fn near_check(root: &Path) -> Option<String> {
             return Some("deno test".into());
         }
     }
-    has("build/CTestTestfile.cmake").then(|| ctest.into())
+    if has("build/CTestTestfile.cmake") {
+        return Some(ctest.into());
+    }
+    for dir in ["test", "tests"] {
+        if any_file(&root.join(dir), 1, |name, _| name.ends_with(".bats")) {
+            return Some(format!("bats {dir}"));
+        }
+    }
+    None
 }
 
 /// Whether a `deno.json` or `deno.jsonc` defines a top-level `test` task under `tasks`.
