@@ -43,7 +43,7 @@ pub fn is_only_a_folder(root: &Path) -> bool {
 /// Whether a folder with these files is a project: surely, or if it has a check.
 pub fn says_project(names: &[String]) -> Option<bool> {
     let sure = "package.json cargo.toml go.mod pom.xml build.gradle build.gradle.kts package.swift mix.exs \
-                composer.json gemfile pubspec.yaml deno.json deno.jsonc build.zig gleam.toml shard.yml \
+                composer.json gemfile pubspec.yaml deno.json deno.jsonc build.zig gleam.toml shard.yml foundry.toml \
                 cmakelists.txt pyproject.toml setup.py setup.cfg requirements.txt";
     let maybe = "makefile gnumakefile justfile .justfile taskfile.yml taskfile.yaml gradlew tox.ini pytest.ini \
                  .venv venv env stack.yaml cabal.project";
@@ -129,6 +129,9 @@ fn near_check(root: &Path) -> Option<String> {
     if has("gleam.toml") && any_file(&root.join("test"), 8, |n, _| n.ends_with("_test.gleam")) {
         return Some("gleam test".into());
     }
+    if has("foundry.toml") && any_file(&root.join("test"), 8, |n, _| n.ends_with(".t.sol")) {
+        return Some("forge test".into());
+    }
     if has("build.zig") && zig_test_step(&read("build.zig")) {
         return Some("zig build test".into());
     }
@@ -141,6 +144,29 @@ fn near_check(root: &Path) -> Option<String> {
     }
     if has("shard.yml") && any_file(&root.join("spec"), 8, |n, _| n.ends_with("_spec.cr")) {
         return Some("crystal spec".into());
+    }
+    // Busted runs the `_spec.lua` files under `spec`, and a `.busted` file or a `.rockspec` beside it says that
+    // the project uses it. A rockspec in a folder of its own says nothing about these tests.
+    let rockspec = fs::read_dir(root).is_ok_and(|entries| {
+        entries.filter_map(Result::ok).any(|e| {
+            e.file_type().is_ok_and(|t| t.is_file()) && e.file_name().to_string_lossy().ends_with(".rockspec")
+        })
+    });
+    if (root.join(".busted").is_file() || rockspec)
+        && any_file(&root.join("spec"), 8, |n, _| n.ends_with("_spec.lua"))
+    {
+        return Some("busted".into());
+    }
+    if nim_tests(root) {
+        return Some("nimble test".into());
+    }
+    if dune_tests(root) {
+        return Some("dune test".into());
+    }
+    if ["cpanfile", "Makefile.PL", "Build.PL", "dist.ini"].iter().any(|f| root.join(f).is_file())
+        && any_file(&root.join("t"), 8, |n, _| n.ends_with(".t"))
+    {
+        return Some("prove -lr t".into());
     }
     // A `test` script of composer.json knows the project's own options. It needs the packages installed. A broken
     // file counts as no script, so that Pest and PHPUnit are still found below.
@@ -482,6 +508,78 @@ fn has_task_test(text: &str) -> bool {
                 return true;
             }
         }
+    }
+    false
+}
+
+/// Whether a Nim package (a `.nimble` file at the top) has tests that `nimble test` runs: a `task test,` in
+/// the `.nimble` file, or a `t*.nim` file directly in `tests`. Nimble does not look into deeper folders.
+fn nim_tests(root: &Path) -> bool {
+    if !any_file(root, 1, |n, _| n.ends_with(".nimble")) {
+        return false;
+    }
+    let task = files(root, 1, |n, _| n.ends_with(".nimble")).any(|f| {
+        fs::read_to_string(f)
+            .is_ok_and(|text| text.lines().any(|line| line.trim_start().starts_with("task test,")))
+    });
+    task || any_file(&root.join("tests"), 1, |n, _| n.starts_with('t') && n.ends_with(".nim"))
+}
+
+/// Whether an OCaml project (a `dune-project` at the top) has a `dune` file with a test stanza.
+fn dune_tests(root: &Path) -> bool {
+    if !root.join("dune-project").is_file() {
+        return false;
+    }
+    any_file(root, 8, |name, path| {
+        name == "dune" && fs::read_to_string(path).is_ok_and(|text| dune_has_tests(&text))
+    })
+}
+
+/// Whether a `dune` file sets up tests with `(test`, `(tests` or `(inline_tests`, outside `;` comments
+/// and double-quoted strings.
+fn dune_has_tests(text: &str) -> bool {
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut in_comment = false;
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_comment {
+            if b == b'\n' {
+                in_comment = false;
+            }
+            i += 1;
+            continue;
+        }
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == b'"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b';' => in_comment = true,
+            b'"' => in_string = true,
+            b'(' => {
+                let rest = text[i + 1..].trim_start();
+                if ["test", "tests", "inline_tests"].iter().any(|word| {
+                    rest.strip_prefix(word).is_some_and(|after| {
+                        after.is_empty()
+                            || after.starts_with(|c: char| c.is_whitespace() || matches!(c, ')' | '(' | ';'))
+                    })
+                }) {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
     }
     false
 }

@@ -212,7 +212,7 @@ If whoever reads the output goes away, as in `touchdown run "..." | head`, the w
 
 ## The check
 
-After the agent edits code, Touchdown runs your project's check command and sends any failure back to the model. It finds the command by itself for Rust, Go, Node, Python, Swift, Elixir, Java, .NET, Ruby, Crystal, Dart, Flutter, PHP, Deno, CMake with a configured `build` folder, Haskell, Gleam, Zig, Scala with sbt, `just test`, `task test` and `make test`. If there are no tests, it runs the build or type check where it knows one, and says only that it builds. For Ruby, Crystal, PHP and others without tests, nothing is checked until you set a command:
+After the agent edits code, Touchdown runs your project's check command and sends any failure back to the model. It finds the command by itself for Rust, Go, Node, Python, Swift, Elixir, Java, .NET, Ruby, Crystal, Dart, Flutter, PHP, Deno, CMake with a configured `build` folder, Haskell, Gleam, Solidity with Foundry, Zig, Scala with sbt, Perl, Nim, OCaml, Lua with busted, `just test`, `task test` and `make test`. If there are no tests, it runs the build or type check where it knows one, and says only that it builds. For Ruby, Crystal, PHP and others without tests, nothing is checked until you set a command:
 
 ```sh
 touchdown check "npm test && npm run lint"
@@ -221,6 +221,8 @@ touchdown check "npm test && npm run lint"
 For one run: `--check "pytest tests/api"`, or `--check ""` for none. The check runs without internet.
 
 In a Cargo workspace it tests every package. If `Cargo.toml` names `default-members`, it tests only those, as cargo does, and the ref says so. For all of them: `touchdown check "cargo test --workspace"`.
+
+A Nim package (a `.nimble` file at the top) is checked with `nimble test` when it has a `task test,` in its `.nimble` file, or a file such as `tests/tcart.nim` directly in `tests`.
 
 It runs when the agent thinks it is done, not after every edit. While it works, the agent runs only the tests it needs. If the agent changes tests that existed before, you are told which.
 
@@ -257,7 +259,7 @@ Every test has to name its reason: words from your request, or that the behaviou
 - If it fails again, the failure is real and goes to the model.
 - If it passes, the whole check runs once more. If that passes too, Touchdown names the test as flaky and the work counts as passed.
 
-With pytest, `cargo test` and `go test`, the first repeat runs only the tests that failed. With other test tools the whole check is repeated, but only if it takes less than 20 seconds. This needs a test tool whose failures Touchdown can read by name, which also includes unittest, Jest, Vitest, Mocha, AVA, Node's own, Maven, Gradle, minitest, test-unit, XCTest, Swift Testing, xUnit, ExUnit, RSpec, PHPUnit, CTest and Crystal's own.
+With pytest, `cargo test` and `go test`, the first repeat runs only the tests that failed. With other test tools the whole check is repeated, but only if it takes less than 20 seconds. This needs a test tool whose failures Touchdown can read by name, which also includes unittest, Jest, Vitest, Mocha, AVA, Node's own, Maven, Gradle, minitest, test-unit, XCTest, Swift Testing, xUnit, ExUnit, RSpec, PHPUnit, CTest, Perl's `prove`, Bun's own and Crystal's own.
 
 **Tests that failed before.** If your tests were run on the same files before the agent changed anything, the model is told which ones already failed, so that it leaves them alone.
 
@@ -408,7 +410,11 @@ Touchdown creates `.brain/` in your project. Git ignores it.
 
 In shell scripts (`.sh`, `.bash`, `.zsh`), the code map finds functions written as `deploy()`, `function deploy()` or `function deploy {`. The opening brace can also be on the next line.
 
+In Clojure files (`.clj`, `.cljs`, `.cljc`), the code map finds `ns`, `def`, `defonce`, `defn`, `defn-`, `defmacro`, `defmulti`, `defrecord`, `deftype` and `defprotocol` only when the opening parenthesis is in the first column. A `defmethod` adds to an existing multimethod, so it does not add another entry.
+
 In Haskell files (`.hs`), the code map finds `data`, `newtype`, `type` and `class` declarations. It finds functions by their type signatures at the start of a line, such as `total :: Cart -> Total`.
+
+In Markdown files (`.md`, `.mdx`), the code map skips headings inside code blocks fenced with backticks or tildes. A shell comment inside a block does not show up as a heading.
 
 `touchdown brain` shows what models are told. `touchdown brain forget` deletes it all. Secrets are never written there.
 

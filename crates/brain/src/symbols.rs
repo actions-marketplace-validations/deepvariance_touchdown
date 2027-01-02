@@ -55,7 +55,10 @@ const RULES: &[Rules] = &[
     Rules {
         name: "C/C++",
         extensions: &["c", "h", "cc", "cpp", "cxx", "hpp", "hh", "m", "mm"],
-        pattern: r"^\s*(?:typedef\s+)?(?:struct|class|enum|union|namespace)\s+([A-Za-z_]\w*)\s*[:{]|^#define\s+([A-Za-z_]\w*)|^[A-Za-z_][\w\s*&:<>,]*?[\s*&]([A-Za-z_][\w:~]*)\s*\([^;]*(?:\{.*)?$|^([A-Za-z_]\w*(?:::~?\w+)+)\s*\([^;]*(?:\{.*)?$",
+        // Objective-C `NS_ENUM`/`NS_OPTIONS` must come before the C function rule so `NS_ENUM` is not
+        // taken for a function name. `@protocol` excludes forward declarations like `@protocol Named;`,
+        // and Objective-C methods must start in column one so indented `-` expressions are skipped.
+        pattern: r"^\s*(?:typedef\s+)?(?:struct|class|enum|union|namespace)\s+([A-Za-z_]\w*)\s*[:{]|^\s*typedef\s+(?:NS_ENUM|NS_OPTIONS|NS_CLOSED_ENUM)\s*\([^,)]+,\s*([A-Za-z_]\w*)\s*\)|^\s*@(?:interface|implementation)\s+([A-Za-z_]\w*)|^\s*@protocol\s+([A-Za-z_]\w*)(?:\s*<|\s*\{|\s*(?://|/\*|$))|^[+-]\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*([A-Za-z_]\w*)|^#define\s+([A-Za-z_]\w*)|^[A-Za-z_][\w\s*&:<>,]*?[\s*&]([A-Za-z_][\w:~]*)\s*\([^;]*(?:\{.*)?$|^([A-Za-z_]\w*(?:::~?\w+)+)\s*\([^;]*(?:\{.*)?$",
     },
     Rules {
         name: "Swift",
@@ -71,6 +74,17 @@ const RULES: &[Rules] = &[
         name: "Ruby",
         extensions: &["rb", "rake"],
         pattern: r"^\s*(?:def\s+(?:self\.)?|class\s+|module\s+)([A-Za-z_]\w*(?:::\w+)*[?!]?)",
+    },
+    Rules {
+        name: "Crystal",
+        extensions: &["cr"],
+        // `private`, `protected` and `abstract` may stand before a definition. A def name drops a
+        // leading `self.` or `String.` and keeps a trailing `?` or `!`; operators such as `def +` and
+        // `def self.[]` are left out.
+        // Constants, enum members, `getter`/`property` and the `fun` lines of a `lib` are no
+        // definitions here, and neither is `record = text.lines` inside a method. A type name starts
+        // with a capital, a macro name may not.
+        pattern: r"^\s*(?:(?:private|protected|abstract)\s+)*(?:module|class|struct|enum|record|alias|annotation|lib)\s+([A-Z][\w:]*)|^\s*(?:(?:private|protected|abstract)\s+)*def\s+(?:(?:self|[A-Z][\w:]*)\.)?([A-Za-z_]\w*[?!]?)(?:[\s(;=]|$)|^\s*(?:private\s+)?macro\s+([A-Za-z_]\w*[?!]?)",
     },
     Rules {
         name: "PHP",
@@ -103,6 +117,20 @@ const RULES: &[Rules] = &[
         pattern: r"^\s*(?:bare)?module\s+([A-Za-z_]\w*)|^\s*abstract\s+type\s+([A-Za-z_]\w*)|^\s*(?:(?:\w+\.)?@\w+\s+)*(?:mutable\s+)?struct\s+([A-Za-z_]\w*)|^\s*(?:(?:\w+\.)?@\w+\s+)*function\s+(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*!?)(?:[\s({]|$)|^\s*macro\s+([A-Za-z_]\w*!?)",
     },
     Rules {
+        name: "Gleam",
+        extensions: &["gleam"],
+        pattern: r"^(?:pub\s+)?(?:(?:opaque\s+)?type|const|fn)\s+([A-Za-z_]\w*)",
+    },
+    Rules {
+        name: "Perl",
+        extensions: &["pl", "pm"],
+        // Only a name in column one, so that the POD examples and a `sub` inside
+        // another one are left out. After the name, prototype and attributes comes `{`, a comment or
+        // the end of the line, which drops `sub later;` and `sub later($$);`. Parameters may go on in
+        // the next line. `use constant NAME =>` takes one name; `use constant { ... }` is not wanted.
+        pattern: r"^package\s+([A-Za-z_]\w*(?:(?:::|')\w+)*)|^use\s+constant\s+([A-Za-z_]\w*)\s*=>|^sub\s+([A-Za-z_]\w*(?:(?:::|')\w+)*)\s*(?:(?:\([^)]*\)\s*)?(?::[^{;]*)?(?:[{#]|$)|\([^;{]*(?:\{|$))",
+    },
+    Rules {
         name: "R",
         extensions: &["r"],
         // Only a name in column one, so that a helper inside a function is left out; `function` must
@@ -131,6 +159,15 @@ const RULES: &[Rules] = &[
         pattern: r"^([a-z][\w@]*)\s*\(|^\s*-(?:define|record)\(\s*([A-Za-z_][\w@]*)|^\s*-(?:type|opaque)\s+([A-Za-z_][\w@]*)\s*\(",
     },
     Rules {
+        name: "F#",
+        extensions: &["fs", "fsi", "fsx"],
+        // Only the start of a line, so a nested `let` and a member give nothing. Words such as
+        // `rec`, `inline`, `mutable` and `private` can stand before the name. An operator or
+        // an active pattern starts with `(` where a name would be, so a part without a group in
+        // front takes those lines first and they give nothing.
+        pattern: r"^(?:module|namespace)\s+(?:(?:rec|internal|private|public)\s+)*([A-Za-z_][\w.']*)|^type\s+(?:(?:internal|private|public)\s+)*([A-Za-z_][\w']*)|^exception\s+([A-Za-z_][\w']*)|^let\s+(?:(?:rec|inline|mutable|internal|private|public)\s+)+\(|^let\s+(?:(?:rec|inline|mutable|internal|private|public)\s+)*([A-Za-z_][\w']*)",
+    },
+    Rules {
         name: "Nim",
         extensions: &["nim", "nims"],
         // Routines and one-line types in column one, so that a helper inside a routine is left out. The
@@ -152,6 +189,41 @@ const RULES: &[Rules] = &[
         // colon that goes with `=` makes a variable (`CC := gcc`, `X ::= 1`). Lines that begin with a tab
         // are commands, and `.PHONY`, patterns such as `%.o` and names with `$(...)` give nothing.
         pattern: r"^([A-Za-z_][\w.-]*)[ \t]*::?(?:[^=:]|$)",
+    },
+    Rules {
+        name: "Fortran",
+        extensions: &["f90", "f95", "f03", "f08"],
+        // Case-insensitive; only known prefixes and type specs may stand before `function`/`subroutine`
+        // so `end function foo` never matches. `module procedure` names nothing. `type` needs `::`
+        // (with optional attributes) or the name alone, so variables like `type(item) :: first` give nothing.
+        pattern: r"(?i)^\s*(?:(?:(?:pure|impure|elemental|recursive|non_recursive|module|integer|real|complex|logical|character|double\s+precision|type\s*\([^)]*\)|class\s*\([^)]*\))(?:\s*\([^)]*\))?\s+)*(?:function|subroutine)\s+([A-Za-z_]\w*)|module\s+(?:procedure\b|([A-Za-z_]\w*))|interface\s+(?:operator|assignment)\s*\(|(?:submodule\s*\([^)]*\)|program|interface)\s+([A-Za-z_]\w*)|type\s+([A-Za-z_]\w*)\s*(?:!.*)?$|type(?:\s*,\s*(?:extends\s*\([^)]*\)|abstract|public|private|bind\s*\([^)]*\)))*\s*::\s*([A-Za-z_]\w*))",
+    },
+    Rules {
+        name: "CMake",
+        extensions: &["cmake"],
+        // A target or function or macro, with the command in any case and a space allowed before the bracket.
+        // The name has to follow the bracket on the same line and end before a space or `)`, so `shop::core`,
+        // `${NAME}_extra` and a commented line give nothing. `CMakeLists.txt` is known by its name.
+        pattern: r"(?i)^\s*(?:add_library|add_executable|add_custom_target|function|macro)\s*\(\s*([A-Za-z_][\w.+-]*)(?:[ \t)]|$)",
+    },
+    Rules {
+        name: "Verilog",
+        extensions: &["v", "vh", "sv", "svh"],
+        // Modules, packages, interfaces, programs, classes, `define macros, and functions/tasks.
+        // Put `class` before `interface` so `interface class` captures the class name rather than `class`.
+        // Between `function`/`task` and the name there may be `automatic`/`static`, a type or a width
+        // such as `[7:0]`; the name is the last word before `(` or `;`.
+        pattern: r#"^\s*`define\s+([A-Za-z_]\w*)|^\s*(?:(?:virtual|interface)\s+)?class\s+([A-Za-z_]\w*)|^\s*(?:module|macromodule|package|interface|program)\s+(?:(?:automatic|static)\s+)?([A-Za-z_]\w*)|^\s*(?:(?:virtual|static|protected|local)\s+)*(?:function|task)\s+(?:(?:automatic|static)\s+)?(?:[^(;]*?[\s\]:])?([A-Za-z_]\w*)\s*(?:\(|;)"#,
+    },
+    Rules {
+        name: "Groovy/Gradle",
+        extensions: &["groovy", "gradle"],
+        pattern: r##"^\s*(?:(?:public|protected|private|static|final|abstract)\s+)*(?:class|@?interface|enum|trait)\s+([A-Za-z_]\w*)|^\s*task\s+([A-Za-z_]\w*)\b|^\s*tasks\.register\(\s*['"]([^'"]+)['"]"##,
+    },
+    Rules {
+        name: "Clojure",
+        extensions: &["clj", "cljs", "cljc"],
+        pattern: r"^\((?:ns|def|defonce|defn-?|defmacro|defmulti|defrecord|deftype|defprotocol)\s+(?:\^(?:\{[^{}]*\}|[^\s{}]+)\s+)*([\w.*+!?<>=/$%&'-]+)",
     },
     Rules { name: "Zig", extensions: &["zig"], pattern: r"^\s*(?:pub\s+)?(?:fn|const|var)\s+([A-Za-z_]\w*)" },
     Rules {
@@ -185,6 +257,11 @@ const METHODS: &[(&str, &str, &str)] = &[
         "JavaScript/TypeScript",
         r"^\s+(?:(?:public|private|protected|static|async|get|set|override)\s+)*\*?(#?[A-Za-z_$][\w$]*)\s*(?:<[^(]*>)?\(",
         r"^\s*(?::[^=;]*)?\{",
+    ),
+    (
+        "Groovy/Gradle",
+        r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|protected|private|static|final|abstract|synchronized|def)\s+)*(?:<[^(]*>\s*)?(?:def|void|boolean|byte|char|short|int|long|float|double|[A-Z][\w.]*(?:<[^()=]*>)?)(?:\[\])*\s+([A-Za-z_]\w*)\s*\(",
+        r"^\s*(?:throws\s[^;{]*)?\{",
     ),
     (
         "Java/Kotlin/C#",
@@ -227,6 +304,10 @@ fn rule_for(path: &Path) -> Option<usize> {
     // A Makefile has no ending, so it is known by its name. `Makefile.txt` is not one.
     if matches!(path.file_name()?.to_str()?, "Makefile" | "makefile" | "GNUmakefile") {
         return RULES.iter().position(|r| r.name == "Makefile");
+    }
+    // `CMakeLists.txt` has the ending `.txt`, which other files use too, so it is known by its name.
+    if path.file_name()?.to_str()? == "CMakeLists.txt" {
+        return RULES.iter().position(|r| r.name == "CMake");
     }
     let ext = path.extension()?.to_str()?.to_ascii_lowercase();
     RULES.iter().position(|r| r.extensions.contains(&ext.as_str()))
@@ -325,6 +406,42 @@ fn haskell_field(line: &str, in_record: &mut bool) -> bool {
     inside
 }
 
+/// A closing fence must use the opening character at least as many times, with no info string. Backticks with another
+/// backtick later in the line are code within a sentence and open nothing.
+fn markdown_code(line: &str, fence: &mut Option<(char, usize)>) -> bool {
+    let line = line.trim();
+    if let Some((marker, width)) = *fence {
+        if line.len() >= width && line.chars().all(|c| c == marker) {
+            *fence = None;
+        }
+        return true;
+    }
+    let Some(marker @ ('`' | '~')) = line.chars().next() else { return false };
+    let width = line.chars().take_while(|&c| c == marker).count();
+    if width < 3 || marker == '`' && line[width..].contains('`') {
+        return false;
+    }
+    *fence = Some((marker, width));
+    true
+}
+
+/// A Clojure docstring can show a definition at the start of a line.
+fn clojure_string(line: &str, inside: &mut bool) -> bool {
+    let started_inside = *inside;
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                chars.next();
+            }
+            '"' => *inside = !*inside,
+            ';' if !*inside => break,
+            _ => {}
+        }
+    }
+    started_inside
+}
+
 pub(crate) fn definitions(path: &Path, text: &str) -> Vec<Definition> {
     let Some(i) = rule_for(path) else { return vec![] };
     let rules = compiled(i);
@@ -333,7 +450,16 @@ pub(crate) fn definitions(path: &Path, text: &str) -> Vec<Definition> {
     // The lines around the current one, going by indentation, and whether each opens a block of members.
     let mut around: Vec<(usize, bool)> = vec![];
     let mut in_record = false;
+    let markdown = RULES[i].name == "Markdown";
+    let mut fence = None;
+    let mut in_string = false;
     for (n, line) in lines.iter().enumerate() {
+        if markdown && markdown_code(line, &mut fence) {
+            continue;
+        }
+        if RULES[i].name == "Clojure" && clojure_string(line, &mut in_string) {
+            continue;
+        }
         if RULES[i].name == "Haskell" && haskell_field(line, &mut in_record) {
             continue;
         }
@@ -353,8 +479,7 @@ pub(crate) fn definitions(path: &Path, text: &str) -> Vec<Definition> {
         }
         let found = found.or_else(|| method(rules.method.as_ref()?, &lines[n..]));
         // Go can name several things in one line; a heading may simply contain a comma.
-        let one = RULES[i].name == "Markdown";
-        for name in found.into_iter().flat_map(|f| f.split(|c| c == ',' && !one)).map(str::trim) {
+        for name in found.into_iter().flat_map(|f| f.split(|c| c == ',' && !markdown)).map(str::trim) {
             if !NOT_NAMES.contains(&name) {
                 out.push(Definition { name: name.to_string(), line: n as u32 + 1 });
             }
@@ -369,6 +494,20 @@ mod tests {
 
     fn names(file: &str, text: &str) -> Vec<String> {
         definitions(Path::new(file), text).into_iter().map(|d| d.name).collect()
+    }
+
+    #[test]
+    fn markdown() {
+        let text = "# Shop\n```sh\n# Install\n```\n## Usage";
+        assert_eq!(names("a.md", text), ["Shop", "Usage"]);
+        assert_eq!(definitions(Path::new("a.md"), text)[1].line, 5);
+
+        let nested = "  ~~~~sh\n# First\n~~~\n# Short\n````\n# Other\n~~~~ text\n# Extra\n~~~~~\n# End";
+        assert_eq!(names("a.mdx", nested), ["End"]);
+        assert_eq!(names("a.md", "~~\n# Outside\n```\n# Hidden"), ["Outside"]);
+        assert_eq!(names("a.md", "````\n```\n# Inside\n````\n# One, two"), ["One, two"]);
+        assert_eq!(names("a.md", "# Setup\n```npm ci``` comes first\n# Usage"), ["Setup", "Usage"]);
+        assert_eq!(names("a.py", "# Comment\n```\ndef work():\n    pass"), ["work"]);
     }
 
     #[test]
@@ -725,6 +864,69 @@ sapply(1:3, function(i) i)
     }
 
     #[test]
+    fn perl() {
+        let text = r#"package Shop::Cart;
+use strict;
+use constant MAX => 99;
+use constant { SMALL => 1, LARGE => 2 };
+use parent 'Shop::Base';
+our $VERSION = '1.0';
+# sub old { }
+
+sub later;
+sub later_too($$);
+
+sub new {
+    my ($class, %args) = @_;
+    my $check = sub { return 1 };
+    return bless { %args }, $class;
+}
+
+sub total
+{
+    my $self = shift;
+}
+
+sub half($n) { return $n / 2; }
+
+sub size : lvalue { $_[0]{size} }
+
+sub Shop::Cart::empty { }
+
+package Shop::Item {
+}
+
+=head1 SYNOPSIS
+
+    sub example { }
+
+=cut
+
+1;
+"#;
+        let expected =
+            ["Shop::Cart", "MAX", "new", "total", "half", "size", "Shop::Cart::empty", "Shop::Item"];
+        assert_eq!(names("Cart.pm", text), expected);
+        assert_eq!(names("cart.pl", text), expected);
+        assert_eq!(language(Path::new("Cart.pm")), Some("Perl"));
+        for (line, want) in [
+            ("sub size:lvalue {", Some("size")),
+            ("sub total # the sum", Some("total")),
+            ("sub long(", Some("long")),
+            ("sub long($a,", Some("long")),
+            ("sub nested($x = f(1)) {", Some("nested")),
+            ("sub open_it(*;$) {", Some("open_it")),
+            ("sub open_it(*;$);", None),
+            ("package Shop::Cart 1.02;", Some("Shop::Cart")),
+            ("sub {", None),
+        ] {
+            assert_eq!(names("a.pm", line), want.into_iter().collect::<Vec<_>>(), "{line}");
+        }
+        // The test files of a Perl project are not part of the map.
+        assert!(names("cart.t", "sub in_test { }\n").is_empty());
+    }
+
+    #[test]
     fn solidity() {
         let text = r#"// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -793,6 +995,75 @@ FUNCTION Global:Loud-Name { }
     }
 
     #[test]
+    fn groovy_gradle() {
+        let groovy = r#"// class Old {}
+package shop
+
+@CompileStatic
+class Cart {
+    static final int MAX = 99
+    private List<Item> items = []
+
+    Map<String, Integer> counts(List<Item> items) { [:] }
+    void fails() throws Exception { }
+    @Override String toString() { 'cart' }
+
+    BigDecimal total(List<Item> items) {
+        items.sum { it.price } as BigDecimal
+    }
+
+    def add(Item item) {
+        if (item) {
+            items.add(item)
+        }
+        return total(items)
+    }
+
+    static void main(String[] args) {
+        new Cart().add(null)
+    }
+}
+
+public class Shop {}
+abstract class Base<T> {}
+static class Inner {}
+interface Store { void save(Item item) }
+enum Size { SMALL, LARGE }
+trait Named { String name }
+
+def half(n) { n / 2 }
+def count = 3
+println half(4)
+"#;
+        assert_eq!(
+            names("Cart.groovy", groovy),
+            [
+                "Cart", "counts", "fails", "toString", "total", "add", "main", "Shop", "Base", "Inner",
+                "Store", "Size", "Named", "half"
+            ]
+        );
+
+        let gradle = r#"plugins { id 'java' }
+def version = '1.0'
+task hello {
+    doLast { println 'hi' }
+}
+tasks.register('report') {
+    dependsOn 'test'
+}
+tasks.register('zip', Zip) { }
+implementation project(':core') { }
+compileOnly files('a') { }
+assert check(x) { }
+new Thread(job) { }
+if (project.hasProperty('x')) { }
+"#;
+        assert_eq!(names("build.gradle", gradle), ["hello", "report", "zip"]);
+        assert_eq!(language(Path::new("Cart.groovy")), Some("Groovy/Gradle"));
+        assert_eq!(language(Path::new("build.gradle")), Some("Groovy/Gradle"));
+    }
+
+    #[test]
     fn erlang() {
         let text = r#"
 %% total(Old) -> Old.
@@ -819,6 +1090,67 @@ half(N) when N > 1 ->
         assert_eq!(language(Path::new("cart.erl")), Some("Erlang"));
         assert_eq!(language(Path::new("cart.hrl")), Some("Erlang"));
         assert_eq!(names("cart.erl", text), ["MAX_ITEMS", "item", "cart", "total", "total", "empty", "half"]);
+    }
+
+    #[test]
+    fn fsharp() {
+        let text = r#"
+// let oldTotal items = 0
+module Shop.Cart
+
+open System
+
+type Item = { Name: string; Price: decimal }
+
+[<Struct>]
+type Size =
+    | Small
+    | Large
+
+type Cart(items: Item list) =
+    member this.Count = items.Length
+
+exception EmptyCart of string
+
+[<Literal>]
+let MaxItems = 99
+
+let private tax = 1.2m
+
+let rec total items =
+    let add a b = a + b
+    match items with
+    | [] -> 0m
+    | first :: rest -> add first.Price (total rest)
+
+let inline half (n: decimal) = n / 2m
+let inline (>>=) f x = f x
+let private (|Cheap|_|) p = None
+let mutable count = 0
+let (|Cheap|Dear|) price = if price < 10m then Cheap else Dear
+
+module Labels =
+    let show item = item.Name
+"#;
+        assert_eq!(language(Path::new("Cart.fs")), Some("F#"));
+        assert_eq!(language(Path::new("Cart.fsi")), Some("F#"));
+        assert_eq!(language(Path::new("Cart.fsx")), Some("F#"));
+        assert_eq!(
+            names("Cart.fs", text),
+            [
+                "Shop.Cart",
+                "Item",
+                "Size",
+                "Cart",
+                "EmptyCart",
+                "MaxItems",
+                "tax",
+                "total",
+                "half",
+                "count",
+                "Labels"
+            ]
+        );
     }
 
     #[test]
@@ -930,6 +1262,154 @@ end
             ["total", "t"]
         );
         assert_eq!(language(Path::new("cart.ml")), Some("OCaml"));
+    }
+
+    #[test]
+    fn fortran() {
+        let text = r#"! module old
+module cart_mod
+  implicit none
+  integer, parameter :: max_items = 99
+  type :: item
+    real :: price
+  end type item
+  type, extends(item) :: gift
+    character(len=20) :: note
+  end type gift
+  type(item) :: first
+  interface total
+    module procedure total_items
+  end interface total
+contains
+  pure real function total_items(items) result(t)
+    type(item), intent(in) :: items(:)
+    t = sum(items%price)
+  end function total_items
+  SUBROUTINE Add(x)
+    real, intent(in) :: x
+    call show(x)
+  END SUBROUTINE Add
+  real(kind=8) function half(n)
+    real(kind=8), intent(in) :: n
+    half = n / 2
+  end function half
+end module cart_mod
+
+program main
+  print *, "function of time"
+end program main
+"#;
+        assert_eq!(
+            names("cart.f90", text),
+            ["cart_mod", "item", "gift", "total", "total_items", "Add", "half", "main"]
+        );
+        assert_eq!(names("cart.f90", "type size ! short\ninterface operator(+)\ntype is (item)\n"), ["size"]);
+        for ext in ["f90", "f95", "f03", "f08"] {
+            assert_eq!(language(Path::new(&format!("cart.{ext}"))), Some("Fortran"));
+        }
+        assert_eq!(names("cart.f08", "module subroutine sync(x)\nend module subroutine sync\n"), ["sync"]);
+        assert_eq!(names("cart.f95", "type, abstract, public :: base\nend type base\n"), ["base"]);
+        assert_eq!(
+            names("cart.f03", "end module cart_mod\nend function half\nend subroutine Add\n"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn clojure() {
+        let text = r#"(ns shop.cart
+  (:require [clojure.string :as str]))
+
+;; (defn old-total [items])
+(def max-items 99)
+(def ^:private tax 1.2)
+
+(defn total
+  "Adds the prices. Calls (defn ...) nowhere."
+  [items]
+  (reduce + (map :price items)))
+
+(defn- half [n] (/ n 2))
+(defn ^String label [item] (:name item))
+(defn empty-cart? [cart] (empty? cart))
+(defmacro with-cart [& body] `(do ~@body))
+(defmulti price :kind)
+(defmethod price :book [_] 9)
+(defrecord Item [name price])
+(defprotocol Priced
+  (cost [this]))
+
+(let [add (fn [a b] (+ a b))]
+  (add 1 2))
+"#;
+        let want = [
+            "shop.cart",
+            "max-items",
+            "tax",
+            "total",
+            "half",
+            "label",
+            "empty-cart?",
+            "with-cart",
+            "price",
+            "Item",
+            "Priced",
+        ];
+        let more = r#"(defonce ^:private carts (atom {}))
+(deftype Cart [items])
+(comment
+  (defn try-it [] 1))
+"#;
+        for file in ["cart.clj", "cart.cljs", "cart.cljc"] {
+            assert_eq!(names(file, text), want);
+            assert_eq!(names(file, more), ["carts", "Cart"]);
+        }
+        let text = r#"(def ^:dynamic *cart* nil)
+(def ^:private ^String x "a")
+(def ^{:doc "A long label"} label "cart") ; "
+(defn cart->items [cart] (:items cart))
+(defn save! []
+  "Example:
+(defn not-code [])
+  "
+  nil)
+"#;
+        assert_eq!(names("cart.clj", text), ["*cart*", "x", "label", "cart->items", "save!"]);
+    }
+
+    #[test]
+    fn gleam() {
+        let text = r#"
+/// pub type Example { Example }
+pub type Item {
+  Item(name: String, price: Int)
+}
+pub opaque type Cart {
+  Cart(items: List(Item))
+}
+pub const max_items = 10
+pub fn total(cart: Cart) -> Int {
+  let Cart(items) = cart
+  list.fold(items, 0, fn(sum, item) { sum + item.price })
+}
+// fn skipped() { 0 }
+fn half(x: Int) -> Int { x / 2 }
+"#;
+        assert_eq!(language(Path::new("cart.gleam")), Some("Gleam"));
+        assert_eq!(names("cart.gleam", text), ["Item", "Cart", "max_items", "total", "half"]);
+
+        let text = r#"
+type Status {
+  Empty
+  Full(Int)
+}
+const limit = 1
+pub opaque type Id { Id(Int) }
+const question = "What
+  type of thing
+  is this?"
+"#;
+        assert_eq!(names("a.gleam", text), ["Status", "limit", "Id", "question"]);
     }
 
     #[test]
@@ -1109,6 +1589,34 @@ deep-clean:: test
     }
 
     #[test]
+    fn cmake() {
+        let text = "\
+cmake_minimum_required(VERSION 3.20)
+project(shop LANGUAGES CXX)
+# add_library(old old.cpp)
+set(SOURCES cart.cpp store.cpp)
+add_library(shop-core STATIC ${SOURCES})
+add_library(shop::core ALIAS shop-core)
+add_library(c++shop.core shop.cpp)
+ADD_EXECUTABLE(shop main.cpp)
+add_library(${NAME}_extra extra.cpp)
+target_link_libraries(shop PRIVATE shop-core)
+if(BUILD_DOCS)
+  add_custom_target(docs COMMAND doxygen)
+endif()
+function(add_shop_test name)
+  add_test(NAME ${name} COMMAND shop_tests)
+endfunction()
+macro (print_all)
+endmacro()
+";
+        let found = ["shop-core", "c++shop.core", "shop", "docs", "add_shop_test", "print_all"];
+        assert_eq!(names("CMakeLists.txt", text), found);
+        assert_eq!(names("shop.cmake", text), found);
+        assert!(names("notes.txt", text).is_empty());
+    }
+
+    #[test]
     fn protobuf() {
         let text = r#"
 syntax = "proto3";
@@ -1149,6 +1657,104 @@ service Shop {
         assert_eq!(names("a.rb", "class A::B < C\ndef self.ok?\ndef save!"), ["A::B", "ok?", "save!"]);
         let parts = ["M.foo", "Foo::foo", ".foo", "User#foo", "foo()", "foo"].map(short);
         assert_eq!(parts, ["foo"; 6]);
+    }
+
+    #[test]
+    fn crystal() {
+        let text = r#"require "json"
+
+# class Old
+module Shop
+  VERSION = "0.1.0"
+
+  annotation Priced
+  end
+
+  alias Price = Int32 | Float64
+
+  record Item, name : String, price : Price
+
+  enum Size
+    Small
+    Large
+  end
+
+  abstract class Base
+    abstract def total : Price
+  end
+
+  class Cart(T) < Base
+    getter items = [] of Item
+    property? open = true
+
+    def initialize(@name : String)
+    end
+
+    def total : Price
+      items.sum(&.price)
+    end
+
+    def empty?
+      items.empty?
+    end
+
+    def self.parse(text : String) : Cart
+      record = text.lines
+      klass = record.class
+    end
+
+    private def reset!
+    end
+
+    def +(other)
+    end
+  end
+
+  private struct Point
+  end
+
+  macro define(name)
+  end
+end
+
+class Shop::Error < Exception
+end
+
+lib LibC
+  fun getpid : Int32
+end
+"#;
+        let expected = [
+            "Shop",
+            "Priced",
+            "Price",
+            "Item",
+            "Size",
+            "Base",
+            "total",
+            "Cart",
+            "initialize",
+            "total",
+            "empty?",
+            "parse",
+            "reset!",
+            "Point",
+            "define",
+            "Shop::Error",
+            "LibC",
+        ];
+        assert_eq!(names("cart.cr", text), expected);
+        assert_eq!(language(Path::new("cart.cr")), Some("Crystal"));
+        for (line, want) in [
+            ("private macro define(name)", Some("define")),
+            ("def String.build(capacity = 64)", Some("build")),
+            ("def name=(@name)", Some("name")),
+            ("def each(&block)", Some("each")),
+            ("def self.[](index)", None),
+            ("def ==(other)", None),
+        ] {
+            assert_eq!(names("a.cr", line), want.into_iter().collect::<Vec<_>>(), "{line}");
+        }
     }
 
     #[test]
@@ -1268,5 +1874,133 @@ CREATE TYPE status AS ENUM ('open');
                 "status",
             ]
         );
+    }
+
+    #[test]
+    fn objective_c() {
+        let text = r#"#import <Foundation/Foundation.h>
+// @interface Old : NSObject
+@class Store;
+@protocol Named;
+#define MAX 99
+
+typedef NS_ENUM(NSInteger, CartSize) {
+    CartSizeSmall,
+    CartSizeLarge,
+};
+
+@protocol Priced <NSObject>
+- (double)price;
+@end
+
+@interface Cart : NSObject <Priced>
+@property (nonatomic) int count;
+@end
+
+@implementation Cart
+- (void)addItem:(Item *)item at:(NSUInteger)index {
+    [self.items addObject:item];
+    int x = a
+        - (b) c;
+}
+
++ (instancetype)empty {
+    return [[Cart alloc] init];
+}
+@end
+
+static double half(double n) {
+    return n / 2;
+}
+"#;
+        let want = ["MAX", "CartSize", "Priced", "price", "Cart", "Cart", "addItem", "empty", "half"];
+        assert_eq!(names("Cart.m", text), want);
+        assert_eq!(names("Cart.h", text), want);
+
+        let extra = r#"
+@protocol ForwardOnly;
+@protocol First, Second;
+@protocol Bare
+@end
+typedef NS_OPTIONS(NSUInteger, CartFlags) {
+    CartFlagsNone = 0,
+};
+@interface Cart (Formatting)
+-(NSArray<Item *> *)items;
+- (void (^)(BOOL ok))onDone;
+@end
+@implementation Cart (Formatting)
+- (void)reset {
+    int y = a
+        + (b) c;
+}
+@end
+/* @interface Commented : NSObject */
+"#;
+        assert_eq!(
+            names("Cart+Formatting.mm", extra),
+            ["Bare", "CartFlags", "Cart", "items", "onDone", "Cart", "reset"]
+        );
+    }
+
+    #[test]
+    fn verilog() {
+        let text = r#"`define WIDTH 8
+// module old_cart;
+package shop_pkg;
+  typedef enum logic { IDLE, BUSY } state_t;
+endpackage
+
+module cart #(
+  parameter int SIZE = 4
+) (
+  input  logic clk,
+  output logic [7:0] total
+);
+  store u_store (.clk(clk));
+
+  function automatic [7:0] half(input [7:0] n);
+    half = n / 2;
+  endfunction
+
+  task reset;
+    total <= 0;
+  endtask : reset
+endmodule : cart
+
+interface bus_if(input logic clk);
+endinterface
+
+virtual class Item;
+  virtual function int price();
+    return 1;
+  endfunction
+endclass
+"#;
+        assert_eq!(
+            names("cart.sv", text),
+            ["WIDTH", "shop_pkg", "cart", "half", "reset", "bus_if", "Item", "price"]
+        );
+        for ext in ["v", "vh", "sv", "svh"] {
+            assert_eq!(language(Path::new(&format!("cart.{ext}"))), Some("Verilog"));
+        }
+        let extra = r#"
+module top(input logic clk);
+  virtual interface bus_if vif;
+  localparam int N = 1;
+  logic [7:0] bus;
+  function void show(int x);
+  endfunction
+  function [7:0] read;
+  endfunction
+  task automatic run(input logic clk);
+  endtask
+  extern function void skipped();
+endmodule
+interface class Bus;
+endclass
+/* module commented; */
+"#;
+        assert_eq!(names("top.v", extra), ["top", "show", "read", "run", "Bus"]);
     }
 }

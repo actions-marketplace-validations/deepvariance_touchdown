@@ -170,10 +170,12 @@ impl Group {
         self.signal(libc::SIGTERM);
     }
 
+    /// The system reaches the members one after the other. In `sleep 3; rm x` the shell could see that `sleep` is
+    /// gone and start `rm` before its own turn comes, so all of them are held first.
     #[cfg(unix)]
     fn signal(&self, signal: i32) {
-        unsafe {
-            libc::killpg(self.watcher.id() as i32, signal);
+        for s in [libc::SIGSTOP, signal, libc::SIGCONT] {
+            unsafe { libc::killpg(self.watcher.id() as i32, s) };
         }
     }
 
@@ -458,6 +460,39 @@ mod tests {
         mode(&bin, 0o755);
         assert!(on_path(&path));
         std::fs::remove_dir_all(&top).unwrap();
+    }
+
+    #[test]
+    fn a_line_that_is_stopped_does_not_go_on() {
+        let dir = std::env::temp_dir().join(format!("td-line-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // macOS reaches the newest first: what the shells wait for, then many others, and only then the shells.
+        let line =
+            "for i in $(seq 20); do (until [ -e go ]; do sleep 0.1; done; sleep 30; echo $i >> late) & done
+            for i in $(seq 200); do sleep 30 & done; touch go; wait";
+        for round in 0..10 {
+            let mut c = Command::new("/bin/bash");
+            let (mut child, group) = Group::spawn(c.args(["-c", line]).current_dir(&dir)).unwrap();
+            let end = Instant::now() + Duration::from_secs(30);
+            while !dir.join("go").exists() {
+                assert!(Instant::now() < end, "it does not start");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            std::thread::sleep(Duration::from_millis(400));
+            if round % 2 == 0 {
+                group.ask_to_end()
+            } else {
+                group.stop()
+            }
+            child.wait().unwrap();
+            drop(group);
+            std::thread::sleep(Duration::from_millis(50));
+            let late = std::fs::read_to_string(dir.join("late")).unwrap_or_default();
+            assert!(late.is_empty(), "{} of 20 lines went on in round {round}", late.lines().count());
+            std::fs::remove_file(dir.join("go")).unwrap();
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     fn sh(s: &str, ms: u64) -> Output {

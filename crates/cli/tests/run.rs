@@ -636,7 +636,14 @@ fn parallel_agents_ask_the_person_at_the_terminal() {
                 assert_eq!(b.text(), "x", "{seen}");
                 asked += 1;
                 match answer {
-                    "stop" => unsafe { assert_eq!(libc::kill(child.id() as i32, libc::SIGTERM), 0) },
+                    "stop" => {
+                        // The other agent may still be on its way to the model.
+                        let late = Instant::now() + Duration::from_secs(20);
+                        while b.1.chats().len() < 2 && Instant::now() < late {
+                            std::thread::sleep(Duration::from_millis(10));
+                        }
+                        unsafe { assert_eq!(libc::kill(child.id() as i32, libc::SIGTERM), 0) }
+                    }
                     _ => person.write_all(answer.as_bytes()).unwrap(),
                 }
             }

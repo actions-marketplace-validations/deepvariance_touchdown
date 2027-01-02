@@ -39,6 +39,7 @@ pub(super) fn read(text: &str) -> Vec<Runs> {
         mocha,
         maven,
         gradle,
+        prove,
         minitest,
         test_unit,
         xctest,
@@ -50,6 +51,7 @@ pub(super) fn read(text: &str) -> Vec<Runs> {
         crystal,
         phpunit,
         ctest,
+        bun,
     ];
     tools.iter().filter_map(|t| t(&lines)).collect()
 }
@@ -407,6 +409,61 @@ fn gradle(lines: &[&str]) -> Option<Runs> {
     let [ran, broken, skipped] = total(sum, lines)?;
     let failed = names(re!(r"^([^\s>].* > .+) FAILED$"), lines);
     Some(Runs { passed: ran.checked_sub(broken + skipped)?, skipped, broken, failed, ..Runs::default() })
+}
+
+/// Perl's prove counts top-level tests. A subtest's own diagnostics are indented.
+/// Check the names against each file separately: two files can have a test with the same name.
+fn prove(lines: &[&str]) -> Option<Runs> {
+    let [ran] = total(re!(r"^Files=\d+,\s+Tests=(\d+),"), lines)?;
+    if lines.iter().any(|l| re!(r"^(?:not )?ok\s+\d+\b").is_match(l)) {
+        return None; // prove -v prints the individual TAP results too.
+    }
+    let summary = re!(r"^(\S.*?)\s+\(Wstat: (\d+)(?: \([^)]+\))? Tests: \d+ Failed: (\d+)\)$");
+    let mut expected = HashMap::<&str, u32>::new();
+    let mut broken = 0u32;
+    let mut whole = true;
+    for line in lines {
+        if let Some(c) = summary.captures(line) {
+            let n = c[3].parse::<u32>().ok()?;
+            broken = broken.checked_add(n)?;
+            // Test::More ends with the number of failed tests, 254 at most. With any other end, something else
+            // went wrong in this file too, such as a `die` after the last test, and that has no name.
+            let end = c[2].parse::<u32>().ok()?;
+            whole &= end == 0 || end == n.min(254) << 8;
+            *expected.entry(c.get(1)?.as_str()).or_default() += n;
+        } else if line.trim_start().starts_with("Parse errors:") {
+            whole = false;
+        }
+    }
+    if expected.is_empty() && !lines.contains(&"All tests successful.") {
+        return None;
+    }
+    let mut out = Runs { passed: ran.checked_sub(broken)?, broken, ..Runs::default() };
+    let name = re!(r"^#\s+Failed test '(.+)'$");
+    let place = re!(r"^#\s+at (.+) line \d+\.$");
+    for (i, line) in lines.iter().enumerate() {
+        if !re!(r"^#\s+Failed test\b").is_match(line) {
+            continue;
+        }
+        let Some(test) = name.captures(line) else {
+            whole = false;
+            break;
+        };
+        let Some(at) = lines.get(i + 1).and_then(|l| place.captures(l)) else {
+            whole = false;
+            break;
+        };
+        let Some(left) = expected.get_mut(&at[1]).filter(|n| **n > 0) else {
+            whole = false;
+            break;
+        };
+        *left -= 1;
+        out.failed.push(format!("{} > {}", &at[1], &test[1]));
+    }
+    if !whole || expected.values().any(|&n| n != 0) {
+        out.failed.clear();
+    }
+    Some(out)
 }
 
 fn minitest(lines: &[&str]) -> Option<Runs> {
@@ -847,6 +904,72 @@ fn crystal(lines: &[&str]) -> Option<Runs> {
     Some(Runs { passed, skipped, broken, failed, places, which })
 }
 
+/// ```text
+/// test/cart.test.js:
+/// (fail) cart > prices > adds [0.43ms]
+///
+///  1 pass
+///  1 skip
+///  1 todo
+///  4 fail
+/// Ran 7 tests across 2 files. [12.00ms]
+/// ```
+fn bun(lines: &[&str]) -> Option<Runs> {
+    let file_re = re!(r"^(\S.*\.[mc]?[jt]sx?):$");
+    let fail_re = re!(r"^\(fail\) (.+?) \[\d[\d.]*(?:m?s|us|µs)\]$");
+    let pass_re = re!(r"^ (\d+) pass$");
+    let skip_re = re!(r"^ (\d+) skip$");
+    let todo_re = re!(r"^ (\d+) todo$");
+    let fail_sum_re = re!(r"^ (\d+) fail$");
+    let error_re = re!(r"^ (\d+) errors?$");
+    let ran_re = re!(r"^Ran \d+ tests? across \d+ files?\.(?: \[\d[\d.]*(?:m?s|us|µs)\])?$");
+    let mut out = Runs::default();
+    let (mut found, mut names_ok) = (false, true);
+    let (mut file, mut here) = (None::<&str>, vec![]);
+    for (i, &l) in lines.iter().enumerate() {
+        let after_blank = i == 0 || lines[i - 1].is_empty();
+        let header = l.strip_prefix("::group::").unwrap_or(l);
+        if after_blank && let Some(c) = file_re.captures(header).filter(|_| !header.contains("://")) {
+            file = Some(c.get(1)?.as_str());
+        } else if let Some(c) = fail_re.captures(l) {
+            match file {
+                Some(f) => here.push(format!("{f} > {}", &c[1])),
+                None => names_ok = false,
+            }
+        } else if ran_re.is_match(l) {
+            let (mut passed, mut skipped, mut broken, mut errors) = (None, 0u32, None, 0u32);
+            for &prev in lines[..i].iter().rev() {
+                if prev.is_empty() || ran_re.is_match(prev) {
+                    break;
+                } else if let Some([n]) = numbers::<1>(pass_re, prev) {
+                    passed = Some(n);
+                } else if let Some([n]) = numbers::<1>(skip_re, prev) {
+                    skipped = skipped.saturating_add(n);
+                } else if let Some([n]) = numbers::<1>(todo_re, prev) {
+                    skipped = skipped.saturating_add(n);
+                } else if let Some([n]) = numbers::<1>(fail_sum_re, prev) {
+                    broken = Some(n);
+                } else if let Some([n]) = numbers::<1>(error_re, prev) {
+                    errors = errors.saturating_add(n);
+                }
+            }
+            if let (Some(passed), Some(broken)) = (passed, broken) {
+                found = true;
+                out.passed = out.passed.saturating_add(passed);
+                out.skipped = out.skipped.saturating_add(skipped);
+                out.broken = out.broken.saturating_add(broken);
+                names_ok &= errors == 0 && here.len() == broken as usize;
+                out.failed.append(&mut here);
+                file = None;
+            }
+        }
+    }
+    if !names_ok {
+        out.failed.clear();
+    }
+    found.then_some(out)
+}
+
 /// Headings of Jest that are about no single test.
 pub(super) fn is_jests_own(heading: &str) -> bool {
     let own = ["Console", "Test suite failed to run", "Cannot log after tests are done."];
@@ -1040,6 +1163,62 @@ BUILD FAILED in 7s
             ["CombinableTest > bothDescribesItself", "IsNotTest > usesDescriptionOfNegatedMatcherWithPrefix"];
         reads(text, 464, 2, 0, &names);
         all_or_none(text, "CombinableTest > bothDescribesItself FAILED\n");
+    }
+
+    #[test]
+    fn prove() {
+        // TAP::Harness 3.48, Perl 5.40.1. Only the outer test of a subtest counts.
+        let text = "
+#   Failed test 'adds'
+#   at t/cart.t line 2.
+    #   Failed test 'rounds up'
+    #   at t/cart.t line 6.
+#   Failed test 'prices'
+#   at t/cart.t line 7.
+#   Failed test 'it's the same list'
+#   at t/cart.t line 8.
+t/ok.t .... ok
+#   Failed test 'adds'
+#   at t/shop.t line 1.
+Test Summary Report
+-------------------
+t/cart.t (Wstat: 768 (exited 3) Tests: 4 Failed: 3)
+  Failed tests:  1, 3-4
+t/shop.t (Wstat: 256 (exited 1) Tests: 2 Failed: 1)
+  Failed test:  1
+Files=3, Tests=7,  0 wallclock secs
+Result: FAIL
+";
+        let names =
+            ["t/cart.t > adds", "t/cart.t > prices", "t/cart.t > it's the same list", "t/shop.t > adds"];
+        reads(text, 3, 4, 0, &names);
+        // Older versions omit the parenthesised exit status.
+        reads(&text.replace(" (exited 3)", "").replace(" (exited 1)", ""), 3, 4, 0, &names);
+        all_or_none(text, "#   at t/cart.t line 7.\n");
+        // The grand total is right, but the failures belong to the wrong files.
+        reads(&text.replace("at t/shop.t", "at t/cart.t"), 3, 4, 0, &[]);
+        let unnamed = text.replace("'prices'\n#   at t/cart.t line 7.", "at t/cart.t line 7.");
+        reads(&unnamed, 3, 4, 0, &[]);
+        let broken = "
+t/broken.t (Wstat: 65280 (exited 255) Tests: 1 Failed: 0)
+  Parse errors: Bad plan.  You planned 2 tests but ran 1.
+Files=4, Tests=8,  0 wallclock secs";
+        reads(&text.replace("Files=3, Tests=7,  0 wallclock secs", broken), 4, 4, 0, &[]);
+
+        // A file can also fail after its last test, without a parse error.
+        let late = "
+t/late.t (Wstat: 768 (exited 3) Tests: 2 Failed: 0)
+  Non-zero exit status: 3
+Files=4, Tests=9,  0 wallclock secs";
+        reads(&text.replace("Files=3, Tests=7,  0 wallclock secs", late), 5, 4, 0, &[]);
+        reads(&text.replace("Wstat: 256 (exited 1)", "Wstat: 65280 (exited 255)"), 3, 4, 0, &[]);
+
+        let pass = "t/ok.t .. ok\nAll tests successful.\nFiles=1, Tests=1,  0 wallclock secs\nResult: PASS";
+        reads(pass, 1, 0, 0, &[]);
+        // Verbose TAP already has its own reader.
+        for verbose in [format!("not ok 1 - adds\n{text}"), format!("ok 1 - works\n{pass}")] {
+            assert!(super::prove(&verbose.lines().collect::<Vec<_>>()).is_none());
+        }
     }
 
     #[test]
@@ -1724,6 +1903,192 @@ crystal spec spec/cart_spec.cr:7 # Cart empties
 
         let ok = read(true, "Finished in 94 microseconds\n2 examples, 0 failures, 0 errors, 0 pending\n");
         assert_eq!((ok.failed.len(), numbers(&ok)), (0, [Some(2), None, Some(0)]));
+    }
+
+    #[test]
+    fn bun() {
+        // Bun 1.2.14, a small project with two files, nested describes, timeout, skip and todo.
+        let text = "\
+bun test v1.2.14 (6a363a38)
+
+test/shop.test.js:
+1 | import { test, expect } from \"bun:test\";
+2 | test(\"adds\", () => {
+3 |   expect(1).toBe(2);
+                ^
+error: expect(received).toBe(expected)
+
+Expected: 2
+Received: 1
+
+      at <anonymous> (test/shop.test.js:3:13)
+(fail) adds [5.08ms]
+error: Test \"slow\" timed out after 24ms
+(fail) slow [25.15ms]
+  ^ this test timed out after 50ms.
+
+test/cart.test.js:
+(fail) plain project message without timing
+(fail) adds [1.43ms]
+(fail) cart > prices > adds [0.43ms]
+(fail) cart > each 1 [0.10ms]
+(pass) cart > ok [0.04ms]
+(skip) cart > skipped
+(todo) cart > later
+
+ 1 pass
+ 1 skip
+ 1 todo
+ 5 fail
+ 4 expect() calls
+Ran 8 tests across 2 files. [167.00ms]
+";
+        let names = [
+            "test/shop.test.js > adds",
+            "test/shop.test.js > slow",
+            "test/cart.test.js > adds",
+            "test/cart.test.js > cart > prices > adds",
+            "test/cart.test.js > cart > each 1",
+        ];
+        reads(text, 1, 5, 2, &names);
+        all_or_none(text, "(fail) cart > each 1 [0.10ms]\n");
+        all_or_none(text, "test/shop.test.js:\n");
+
+        // Brackets in a test name keep everything before the trailing timing suffix.
+        let brackets = "\
+bun test v1.2.14 (6a363a38)
+
+test/edge.test.js:
+(fail) [suite] > parses [1, 2] [0.68ms]
+(fail) [suite] > has [0.5ms] in name [0.10ms]
+
+ 0 pass
+ 2 fail
+ 2 expect() calls
+Ran 2 tests across 1 files. [23.00ms]
+";
+        reads(
+            brackets,
+            0,
+            2,
+            0,
+            &[
+                "test/edge.test.js > [suite] > parses [1, 2]",
+                "test/edge.test.js > [suite] > has [0.5ms] in name",
+            ],
+        );
+
+        // Two failing tests with the same name in one file are both kept.
+        let same_file = "\
+test/dup.test.js:
+(fail) dup [0.12ms]
+(fail) dup [0.08ms]
+
+ 0 pass
+ 2 fail
+Ran 2 tests across 1 files. [10.00ms]
+";
+        reads(same_file, 0, 2, 0, &["test/dup.test.js > dup", "test/dup.test.js > dup (time 2)"]);
+
+        // Project stdout matching `(fail) ... [0.10ms]` makes the count mismatch, so no names are given.
+        let noisy =
+            text.replace("(fail) plain project message without timing", "(fail) fake log line [0.10ms]");
+        reads(&noisy, 1, 5, 2, &[]);
+
+        // All passing, with and without skipped tests.
+        let ok = read(
+            true,
+            "bun test v1.2.14 (6a363a38)\n\ntest/ok.test.js:\n(pass) fine [0.07ms]\n(skip) later\n\n 1 pass\n 1 skip\n 0 fail\n 1 expect() calls\nRan 2 tests across 1 files. [21.00ms]\n",
+        );
+        assert_eq!((ok.failed.len(), numbers(&ok)), (0, [Some(1), None, Some(1)]));
+        let ok_plain = read(
+            true,
+            "bun test v1.2.14 (6a363a38)\n\na.test.ts:\n(pass) single [0.12ms]\n\n 1 pass\n 0 fail\n 1 expect() calls\nRan 1 tests across 1 files. [22.00ms]\n",
+        );
+        assert_eq!((ok_plain.failed.len(), numbers(&ok_plain)), (0, [Some(1), None, Some(0)]));
+
+        // A file that fails to load counts under `fail` with `1 error` and no `(fail)` line.
+        let load_err = "\
+bun test v1.2.14 (6a363a38)
+
+test/bad.test.js:
+
+# Unhandled error between tests
+-------------------------------
+error: Cannot find module './nope.js' from 'test/bad.test.js'
+-------------------------------
+
+
+ 0 pass
+ 1 fail
+ 1 error
+Ran 1 tests across 1 files. [22.00ms]
+";
+        reads(load_err, 0, 1, 0, &[]);
+
+        let mixed_err = "\
+bun test v1.2.14 (6a363a38)
+
+test/a.test.js:
+(fail) fails [0.59ms]
+
+test/b.test.js:
+
+# Unhandled error between tests
+-------------------------------
+error: Cannot find module './nope.js' from 'test/b.test.js'
+-------------------------------
+
+
+ 0 pass
+ 2 fail
+ 1 error
+ 1 expect() calls
+Ran 2 tests across 2 files. [25.00ms]
+";
+        reads(mixed_err, 0, 2, 0, &[]);
+
+        // Spaces in the file path, and project output like `config.js:` without a blank line before it.
+        let spaces_and_noise = "\
+bun test v1.2.14 (6a363a38)
+
+test/a.test.js:
+config.js:
+(fail) one [0.10ms]
+
+test/my cart.test.js:
+(fail) adds [0.10ms]
+
+ 0 pass
+ 2 fail
+Ran 2 tests across 2 files. [12.00ms]
+";
+        reads(spaces_and_noise, 0, 2, 0, &["test/a.test.js > one", "test/my cart.test.js > adds"]);
+
+        // `GITHUB_ACTIONS=true` wraps each file in `::group::<file>:` / `::endgroup::`, and snapshots
+        // or filters add extra lines to the summary block.
+        let gha_and_summary = "\
+bun test v1.2.14 (6a363a38)
+
+::group::test/my cart.test.js:
+(fail) adds [2.16ms]
+(pass) other [0.05ms]
+
+::endgroup::
+
+::group::test/snap.test.ts:
+(fail) matches [1.20ms]
+
+::endgroup::
+
+ 1 pass
+ 2 fail
+ 2 snapshots, 4 expect() calls
+ snapshots: 1 failed
+ 3 filtered out
+Ran 3 tests across 2 files. [25.00ms]
+";
+        reads(gha_and_summary, 1, 2, 0, &["test/my cart.test.js > adds", "test/snap.test.ts > matches"]);
     }
 
     #[test]

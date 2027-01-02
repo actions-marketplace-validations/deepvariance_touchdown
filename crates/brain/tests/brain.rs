@@ -588,6 +588,43 @@ fn detects_sbt() {
 }
 
 #[test]
+fn detects_foundry() {
+    let t = temp("foundry");
+    type Case = (&'static [(&'static str, &'static str)], Option<&'static str>);
+    let cases: &[Case] = &[
+        (&[("foundry.toml", ""), ("test/Counter.t.sol", "")], Some("forge test")),
+        (&[("foundry.toml", ""), ("test/unit/Counter.t.sol", "")], Some("forge test")),
+        (&[("foundry.toml", "")], None),
+        (&[("foundry.toml", ""), ("src/Counter.sol", "")], None),
+        (&[("foundry.toml", ""), ("lib/forge-std/test/Std.t.sol", "")], None),
+        (&[("test/Counter.t.sol", "")], None),
+        (&[("foundry.toml", ""), ("test/Helper.sol", ""), ("script/Deploy.s.sol", "")], None),
+        (
+            &[
+                ("foundry.toml", ""),
+                ("test/Counter.t.sol", ""),
+                ("package.json", r#"{"scripts": {"test": "x"}}"#),
+            ],
+            Some("npm test"),
+        ),
+        (&[("foundry.toml", ""), ("test/Counter.t.sol", ""), ("package.json", "{}")], Some("forge test")),
+        (
+            &[("foundry.toml", ""), ("test/Counter.t.sol", ""), ("justfile", "test:\n    forge test\n")],
+            Some("just test"),
+        ),
+        (&[("Makefile", "test:\n"), ("foundry.toml", ""), ("test/Counter.t.sol", "")], Some("make test")),
+    ];
+    for (i, (files, want)) in cases.iter().enumerate() {
+        let p = t.join(format!("p{i}"));
+        for (f, text) in *files {
+            fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+            fs::write(p.join(f), text).unwrap();
+        }
+        assert_eq!(check_command(&p).as_deref(), *want, "{files:?}");
+    }
+}
+
+#[test]
 fn detects_gleam() {
     let t = temp("gleam");
     type Case = (&'static [(&'static str, &'static str)], Option<&'static str>);
@@ -744,6 +781,202 @@ fn detects_crystal() {
         for f in *files {
             fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
             fs::write(p.join(f), if *f == "Makefile" { "test:\n\tcrystal spec\n" } else { "" }).unwrap();
+        }
+        assert_eq!(check_command(&p).as_deref(), *want, "{files:?}");
+    }
+}
+
+#[test]
+fn detects_lua() {
+    let t = temp("lua");
+    let cases: &[(&[&str], Option<&str>)] = &[
+        (&[".busted", "spec/mod_spec.lua"], Some("busted")),
+        (&["app.rockspec", "spec/nested/mod_spec.lua"], Some("busted")),
+        (&["app.rockspec", "spec/mod_spec.lua", "Makefile"], Some("make test")),
+        // A spec helper is no test, and without `.busted` or a top-level rockspec the answer stays as today.
+        (&[".busted", "spec/helper.lua"], None),
+        (&["spec/mod_spec.lua"], None),
+        (&["app.rockspec", "spec/helper.lua"], None),
+        // A rockspec in a folder of its own says nothing about these tests.
+        (&[".busted", "rockspecs/app.rockspec", "spec/mod_spec.lua"], Some("busted")),
+        (&["rockspecs/app.rockspec", "spec/mod_spec.lua"], None),
+    ];
+    for (i, (files, want)) in cases.iter().enumerate() {
+        let p = t.join(format!("p{i}"));
+        for f in *files {
+            fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+            let text = if *f == "Makefile" {
+                "test:
+	busted
+"
+            } else {
+                ""
+            };
+            fs::write(p.join(f), text).unwrap();
+        }
+        assert_eq!(check_command(&p).as_deref(), *want, "{files:?}");
+    }
+}
+
+#[test]
+fn detects_nim() {
+    let t = temp("nim");
+    // (files, text of the .nimble file, expected check)
+    let cases: &[(&[&str], &str, Option<&str>)] = &[
+        (&["tests/tcart.nim"], "", Some("nimble test")),
+        (&["tests/test1.nim"], "", Some("nimble test")),
+        (&["tests/unit/tcart.nim"], "", None),
+        (&["tests/helper.nim"], "", None),
+        (&[], "task test, \"Run the tests\":\n  exec \"nim c -r tests/all\"\n", Some("nimble test")),
+        (&[], "task tests, \"Run\":\n  discard\n", None),
+        (&[], "task testAll, \"Run\":\n  discard\n", None),
+        (&[], "# task test,\n", None),
+        (&[], "", None),
+    ];
+    for (i, (files, nimble, want)) in cases.iter().enumerate() {
+        let p = t.join(format!("p{i}"));
+        fs::create_dir_all(&p).unwrap();
+        fs::write(p.join("pkg.nimble"), format!("version = \"0.1.0\"\n{nimble}")).unwrap();
+        for f in *files {
+            fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+            fs::write(p.join(f), "").unwrap();
+        }
+        assert_eq!(check_command(&p).as_deref(), *want, "{files:?} {nimble:?}");
+        // A Makefile with a `test` of its own goes first.
+        fs::write(p.join("Makefile"), "test:\n\tnim c -r tests/all\n").unwrap();
+        assert_eq!(check_command(&p).as_deref(), Some("make test"), "{files:?} {nimble:?}");
+    }
+}
+
+#[test]
+fn detects_dune() {
+    let t = temp("dune");
+    type Case = (&'static [(&'static str, &'static str)], Option<&'static str>);
+    let cases: &[Case] = &[
+        (
+            &[("dune-project", "(lang dune 3.16)\n"), ("test/dune", "(test\n (name test_cart))\n")],
+            Some("dune test"),
+        ),
+        (
+            &[("dune-project", "(lang dune 3.16)\n"), ("test/dune", "(tests (names cart order))\n")],
+            Some("dune test"),
+        ),
+        (
+            &[
+                ("dune-project", "(lang dune 3.16)\n"),
+                ("lib/dune", "(library\n (name cart)\n (inline_tests))\n"),
+            ],
+            Some("dune test"),
+        ),
+        (
+            &[
+                ("dune-project", "(lang dune 3.16)\n"),
+                ("lib/dune", "  (library (name cart) (inline_tests (backend ppx_expect)))\n"),
+            ],
+            Some("dune test"),
+        ),
+        (
+            &[("dune-project", "(lang dune 3.16)\n"), ("test/dune", "   (test (name indented))\n")],
+            Some("dune test"),
+        ),
+        (
+            &[
+                ("dune-project", "(lang dune 3.16)\n"),
+                ("test/dune", "; (test (name ignored))\n(library (name cart))\n"),
+            ],
+            None,
+        ),
+        (
+            &[
+                ("dune-project", "(lang dune 3.16)\n"),
+                ("lib/dune", "(library (name cart)) ; (inline_tests)\n"),
+            ],
+            None,
+        ),
+        (
+            &[
+                ("dune-project", "(lang dune 3.16)\n"),
+                ("lib/dune", "(library\n (name test_cart)\n (synopsis \"runs (test) quickly\"))\n"),
+            ],
+            None,
+        ),
+        (
+            &[
+                ("dune-project", "(lang dune 3.16)\n"),
+                ("lib/dune", "(test_helper\n (name helper))\n(tests_extra (name a))\n(inline_tests_extra)\n"),
+            ],
+            None,
+        ),
+        (&[("dune-project", "(lang dune 3.16)\n")], None),
+        (&[("test/dune", "(test\n (name test_cart))\n")], None),
+        (
+            &[
+                ("dune-project", "(lang dune 3.16)\n"),
+                ("test/dune", "(test\n (name test_cart))\n"),
+                ("Makefile", "test:\n\tdune runtest\n"),
+            ],
+            Some("make test"),
+        ),
+        (
+            &[
+                ("dune-project", "(lang dune 3.16)\n"),
+                ("test/dune", "(test\n (name test_cart))\n"),
+                ("Makefile", "all:\n\tdune build\n"),
+            ],
+            Some("dune test"),
+        ),
+        (
+            &[
+                ("dune-project", "(lang dune 3.16)\n"),
+                ("test/dune", "(test\n (name test_cart))\n"),
+                ("justfile", "test:\n    dune runtest\n"),
+            ],
+            Some("just test"),
+        ),
+    ];
+    for (i, (files, want)) in cases.iter().enumerate() {
+        let p = t.join(format!("p{i}"));
+        for (f, text) in *files {
+            fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+            fs::write(p.join(f), text).unwrap();
+        }
+        assert_eq!(check_command(&p).as_deref(), *want, "{files:?}");
+    }
+}
+
+#[test]
+fn detects_perl() {
+    let t = temp("perl");
+    type Case = (&'static [(&'static str, &'static str)], Option<&'static str>);
+    let cases: &[Case] = &[
+        (&[("cpanfile", ""), ("t/basic.t", "")], Some("prove -lr t")),
+        (&[("Makefile.PL", ""), ("t/basic.t", "")], Some("prove -lr t")),
+        (&[("Build.PL", ""), ("t/basic.t", "")], Some("prove -lr t")),
+        (&[("dist.ini", ""), ("t/basic.t", "")], Some("prove -lr t")),
+        (&[("cpanfile", ""), ("t/unit/basic.t", "")], Some("prove -lr t")),
+        (&[("cpanfile", "")], None),
+        (&[("cpanfile", ""), ("t/helper.pm", "")], None),
+        (&[("cpanfile", ""), ("xt/author.t", "")], None),
+        (&[("t/basic.t", "")], None),
+        (&[("sub/cpanfile", ""), ("t/basic.t", "")], None),
+        (
+            &[
+                ("Makefile.PL", ""),
+                ("t/basic.t", ""),
+                ("Makefile", "test :: $(TEST_TYPE)\n\t$(NOECHO) $(NOOP)\n"),
+            ],
+            Some("make test"),
+        ),
+        (&[("cpanfile", ""), ("t/basic.t", ""), ("Makefile", "test:\n\tprove -lr t\n")], Some("make test")),
+        (&[("Makefile.PL", ""), ("t/basic.t", ""), ("Makefile", "all:\n\ttrue\n")], Some("prove -lr t")),
+        (&[("cpanfile", ""), ("t/basic.t", ""), ("justfile", "test:\n    prove -lr t\n")], Some("just test")),
+        (&[("cpanfile", ""), ("t/basic.t", ""), ("justfile", "build:\n    true\n")], Some("prove -lr t")),
+    ];
+    for (i, (files, want)) in cases.iter().enumerate() {
+        let p = t.join(format!("p{i}"));
+        for (f, text) in *files {
+            fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+            fs::write(p.join(f), text).unwrap();
         }
         assert_eq!(check_command(&p).as_deref(), *want, "{files:?}");
     }
