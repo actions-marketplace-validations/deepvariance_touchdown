@@ -145,6 +145,10 @@ fn near_check(root: &Path) -> Option<String> {
     if has("shard.yml") && any_file(&root.join("spec"), 8, |n, _| n.ends_with("_spec.cr")) {
         return Some("crystal spec".into());
     }
+    // rebar3 only compiles the files directly in `test`.
+    if has("rebar.config") && any_file(&root.join("test"), 1, |n, _| n.ends_with("_tests.erl")) {
+        return Some("rebar3 eunit".into());
+    }
     if has("elm.json") && any_file(&root.join("tests"), 8, |n, _| n.ends_with(".elm")) {
         let command =
             if has("node_modules/.bin/elm-test") { "node_modules/.bin/elm-test" } else { "elm-test" };
