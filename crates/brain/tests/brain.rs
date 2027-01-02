@@ -829,6 +829,36 @@ fn detects_crystal() {
 }
 
 #[test]
+fn detects_leiningen() {
+    let t = temp("leiningen");
+    let cases: &[(&[&str], Option<&str>)] = &[
+        (&["project.clj", "test/t_test.clj", "test/t_test.cljc"], Some("lein test")),
+        (&["project.clj", "test/t_test.cljc"], Some("lein test")),
+        (&["project.clj", "test/some/nested/folder/t_test.cljc"], Some("lein test")),
+        (&["project.clj", "test/t_test.clj"], Some("lein test")),
+        (&["project.clj", "test/some/nested/folder/t_test.clj"], Some("lein test")),
+        (&["test/t_test.clj"], None),
+        (&["project.clj", "test/shop/helper.clj"], None),
+        (&["project.clj", "test/something_test.cljs"], None),
+        (&["project.clj", "test/t_test.clj", "Makefile"], Some("make test")),
+        (&["project.clj", "test/t_test.clj", "justfile"], Some("just test")),
+    ];
+    for (i, (files, want)) in cases.iter().enumerate() {
+        let p = t.join(format!("p{i}"));
+        for f in *files {
+            fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+            let text = match *f {
+                "Makefile" => "test:\n\tlein test\n",
+                "justfile" => "test:\n    lein test\n",
+                _ => "",
+            };
+            fs::write(p.join(f), text).unwrap();
+        }
+        assert_eq!(check_command(&p).as_deref(), *want, "{files:?}");
+    }
+}
+
+#[test]
 fn detects_lua() {
     let t = temp("lua");
     let cases: &[(&[&str], Option<&str>)] = &[

@@ -151,6 +151,11 @@ fn near_check(root: &Path) -> Option<String> {
     if has("fpm.toml") && any_file(&root.join("test"), 8, |n, _| fortran_test(n)) {
         return Some("fpm test".into());
     }
+    if has("project.clj")
+        && any_file(&root.join("test"), 8, |n, _| n.ends_with("_test.clj") || n.ends_with("_test.cljc"))
+    {
+        return Some("lein test".into());
+    }
     // Busted runs the `_spec.lua` files under `spec`, and a `.busted` file or a `.rockspec` beside it says that
     // the project uses it. A rockspec in a folder of its own says nothing about these tests.
     let rockspec = fs::read_dir(root).is_ok_and(|entries| {
