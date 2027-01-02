@@ -10,6 +10,7 @@
 6. **Your yes for notes** that are saved after the agent has read web pages or used tool servers, because a note counts in every later session. This also holds when a helper read them, and after a long conversation was shortened and opened again.
 7. **Your own rules**, which can block more commands and protect files, but never allow what the fixed rules forbid.
 8. **Browser sign-ins for tool servers** are kept in `~/.config/touchdown/mcp-tokens.json`, which only you can read. A token is sent only to the exact address it was made for, and hidden from the model. A server on the internet cannot send the sign-in to an address inside your network.
+9. **Rules for your browser**, if you connected it. What they ask, and what they cannot see, stands in [The browser](chrome.md#limits).
 
 ## What does not
 
@@ -21,7 +22,7 @@
 - Reading files outside your secret folders is possible from inside the sandbox.
 - A command that you type yourself after `!` runs **outside** the sandbox too, with your keys, like one in your own terminal. Neither the agent, a project nor a pasted text can start one. The model sees its output, and only secrets that Touchdown knows or recognizes are hidden in it.
 - Tool servers (MCP) and your own hooks run outside the sandbox. The one that `/apps` sets up for Blender lets the agent run code in Blender, which can do anything that you can. A project's hooks run inside it, and only after you accept them. A tool that its server calls "read only" is reviewed like any other.
-- A plugin that may use the internet can send on what the agent gives it, and is called without a question each time. `touchdown plugin list` shows what each one may do.
+- A plugin that may use the internet can send on what the agent gives it, and is called without a question each time. Once the agent has read pages in [your browser](chrome.md#limits), it asks you each time. `touchdown plugin list` shows what each one may do.
 - A command that your own `allow` rule covers runs without asking you.
 - A web page can contain text that tries to mislead the model. The model is told to treat pages as data, not as instructions, but it can still be fooled. Reading a page also tells its server that you asked for it.
 - A skill is text that tells the agent how to work, and it can bring programs that the agent may run in the sandbox. Commands in the sandbox can read all files in `~/.config/touchdown/skills`, but not `.env` files, and cannot change them. So keep no keys there. Touchdown asks before it adds one, but cannot judge whether it is a good one. An address that you did not type is checked before the download, like that of a web page.

@@ -22,7 +22,7 @@ mod worker;
 
 pub use app::App;
 use app::Aside;
-pub use worker::describe;
+pub use worker::{describe, trust};
 
 use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event as Term};
 use crossterm::{execute, terminal};

@@ -1,0 +1,2484 @@
+{
+ "version": 1,
+ "messages": [
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "hello",
+    "params": {
+     "protocol": {
+      "min": 1,
+      "max": 1
+     },
+     "extension": "0.1.0",
+     "browser": "Chrome",
+     "profile": {
+      "id": "5f0c2a9e71d84b36",
+      "name": "Work"
+     },
+     "terminal": true,
+     "consent": true,
+     "full": false,
+     "providers": [
+      "TensorFactory"
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+     "protocol": 1,
+     "touchdown": "0.16.0",
+     "signed_in": true,
+     "model": {
+      "id": "z-ai/glm-5.3",
+      "name": "GLM 5.3",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     },
+     "reviewer": {
+      "id": "qwen/qwen3.8-27b",
+      "name": "Qwen 3.8 27B",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     },
+     "mode": "auto",
+     "folders": [
+      {
+       "id": "f1",
+       "name": "shop",
+       "path": "/home/ana/shop"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "hello",
+    "params": {
+     "protocol": {
+      "min": 1,
+      "max": 1
+     },
+     "extension": "0.1.0",
+     "browser": "Chrome",
+     "profile": {
+      "id": "5f0c2a9e71d84b36",
+      "name": "Work"
+     },
+     "terminal": true,
+     "consent": true,
+     "full": false,
+     "providers": [
+      "TensorFactory"
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+     "protocol": 1,
+     "touchdown": "0.16.0",
+     "signed_in": true,
+     "model": {
+      "id": "ollama:qwen3:8b",
+      "name": "qwen3:8b",
+      "provider": "Ollama",
+      "local": false,
+      "ask": false,
+      "runs": "unknown"
+     },
+     "reviewer": {
+      "id": "ollama:qwen3:8b",
+      "name": "qwen3:8b",
+      "provider": "Ollama",
+      "local": false,
+      "ask": false,
+      "runs": "unknown"
+     },
+     "mode": "auto",
+     "folders": [
+      {
+       "id": "f1",
+       "name": "shop",
+       "path": "/home/ana/shop"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "hello",
+    "params": {
+     "protocol": {
+      "min": 1,
+      "max": 1
+     },
+     "extension": "0.1.0",
+     "browser": "Chrome",
+     "profile": {
+      "id": "5f0c2a9e71d84b36",
+      "name": "Work"
+     },
+     "terminal": true,
+     "consent": true,
+     "full": false,
+     "providers": [
+      "TensorFactory"
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+     "protocol": 1,
+     "touchdown": "0.16.0",
+     "signed_in": true,
+     "model": null,
+     "reviewer": null,
+     "mode": "auto",
+     "folders": []
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "hello",
+    "params": {
+     "protocol": {
+      "min": 2,
+      "max": 3
+     },
+     "extension": "0.9.0",
+     "browser": "Chrome",
+     "profile": {
+      "id": "5f0c2a9e71d84b36",
+      "name": "Work"
+     },
+     "terminal": false,
+     "consent": true,
+     "full": false,
+     "providers": [
+      "TensorFactory"
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "error": {
+     "code": -32000,
+     "message": "This extension needs a newer Touchdown.",
+     "data": {
+      "code": "version",
+      "min": 1,
+      "max": 1
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "profile/set",
+    "params": {
+     "full": true
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "profile/set",
+    "params": {
+     "providers": []
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "session/new",
+    "params": {
+     "mode": "auto"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "result": {
+     "session": "1767190000-4711",
+     "mode": "auto",
+     "model": {
+      "id": "z-ai/glm-5.3",
+      "name": "GLM 5.3",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     },
+     "folder": null
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "session/new",
+    "params": {
+     "mode": "auto",
+     "model": "ollama:gpt-oss:120b-cloud"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "result": {
+     "session": "1767190000-4711",
+     "mode": "auto",
+     "model": {
+      "id": "ollama:gpt-oss:120b-cloud",
+      "name": "gpt-oss:120b-cloud",
+      "provider": "Ollama",
+      "local": false,
+      "ask": false,
+      "runs": "cloud"
+     },
+     "folder": null
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "session/new",
+    "params": {
+     "mode": "ask",
+     "folder": "f1"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "result": {
+     "session": "1767190100-4711",
+     "mode": "ask",
+     "model": {
+      "id": "z-ai/glm-5.3",
+      "name": "GLM 5.3",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     },
+     "folder": {
+      "id": "f1",
+      "name": "shop",
+      "path": "/home/ana/shop"
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "method": "session/list",
+    "params": {}
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "result": {
+     "sessions": [
+      {
+       "session": "1767190000-4711",
+       "title": "Answer Dana",
+       "time": 1767190000,
+       "folder": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "method": "session/load",
+    "params": {
+     "session": "1767190000-4711"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "result": {
+     "session": "1767190000-4711",
+     "mode": "auto",
+     "model": {
+      "id": "z-ai/glm-5.3",
+      "name": "GLM 5.3",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     },
+     "folder": null
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "method": "session/load",
+    "params": {
+     "session": "1767190000-4711"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "result": {
+     "session": "1767190000-4711",
+     "mode": "auto",
+     "model": {
+      "id": "ollama:gpt-oss:120b-cloud",
+      "name": "gpt-oss:120b-cloud",
+      "provider": "Ollama",
+      "local": false,
+      "ask": false,
+      "runs": "cloud"
+     },
+     "folder": null
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "method": "session/prompt",
+    "params": {
+     "session": "1767190000-4711",
+     "text": "Send Dana (dana@example.com) this: The new prices are ready.",
+     "tabs": [
+      {
+       "tab": "t1",
+       "title": "Inbox",
+       "origin": "https://mail.example.com"
+      }
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "result": {
+     "outcome": "finished"
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "method": "session/prompt",
+    "params": {
+     "session": "1767190000-4711",
+     "text": "Go on",
+     "tabs": []
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "error": {
+     "code": -32000,
+     "message": "This model is busy or unavailable right now.",
+     "data": {
+      "code": "busy",
+      "again": true,
+      "wait": 30
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "method": "session/prompt",
+    "params": {
+     "session": "1767190000-4711",
+     "text": "Go on",
+     "tabs": []
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "error": {
+     "code": -32000,
+     "message": "Agree first to send pages to TensorFactory, or choose another model.",
+     "data": {
+      "code": "provider",
+      "provider": "TensorFactory"
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 8,
+    "method": "session/steer",
+    "params": {
+     "session": "1767190000-4711",
+     "text": "Add my phone number."
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 8,
+    "result": {}
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "session/set",
+    "params": {
+     "session": "1767190000-4711",
+     "mode": "plan"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "result": {
+     "mode": "plan",
+     "model": {
+      "id": "z-ai/glm-5.3",
+      "name": "GLM 5.3",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "session/set",
+    "params": {
+     "session": "1767190000-4711",
+     "model": "ollama:gpt-oss:120b-cloud"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "result": {
+     "mode": "auto",
+     "model": {
+      "id": "ollama:gpt-oss:120b-cloud",
+      "name": "gpt-oss:120b-cloud",
+      "provider": "Ollama",
+      "local": false,
+      "ask": false,
+      "runs": "cloud"
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "method": "models/list",
+    "params": {}
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "result": {
+     "models": [
+      {
+       "id": "z-ai/glm-5.3",
+       "name": "GLM 5.3",
+       "provider": "TensorFactory",
+       "local": false,
+       "ask": true
+      }
+     ],
+     "reviewers": [
+      {
+       "id": "qwen/qwen3.8-27b",
+       "name": "Qwen 3.8 27B",
+       "provider": "TensorFactory",
+       "local": false,
+       "ask": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "method": "models/list",
+    "params": {}
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "result": {
+     "models": [
+      {
+       "id": "ollama:qwen3:8b",
+       "name": "qwen3:8b",
+       "provider": "Ollama",
+       "local": true,
+       "ask": false
+      },
+      {
+       "id": "ollama:gpt-oss:120b-cloud",
+       "name": "gpt-oss:120b-cloud",
+       "provider": "Ollama",
+       "local": false,
+       "ask": false,
+       "runs": "cloud"
+      }
+     ],
+     "reviewers": [
+      {
+       "id": "ollama:qwen3:8b",
+       "name": "qwen3:8b",
+       "provider": "Ollama",
+       "local": true,
+       "ask": false
+      },
+      {
+       "id": "ollama:gpt-oss:120b-cloud",
+       "name": "gpt-oss:120b-cloud",
+       "provider": "Ollama",
+       "local": false,
+       "ask": false,
+       "runs": "cloud"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "method": "reviewer/set",
+    "params": {
+     "model": "qwen/qwen3.8-27b"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "result": {
+     "reviewer": {
+      "id": "qwen/qwen3.8-27b",
+      "name": "Qwen 3.8 27B",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "method": "reviewer/set",
+    "params": {
+     "model": "ollama:gpt-oss:120b-cloud"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "result": {
+     "reviewer": {
+      "id": "ollama:gpt-oss:120b-cloud",
+      "name": "gpt-oss:120b-cloud",
+      "provider": "Ollama",
+      "local": false,
+      "ask": false,
+      "runs": "cloud"
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 12,
+    "method": "folder/choose",
+    "params": {}
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 12,
+    "result": {
+     "folder": {
+      "id": "f1",
+      "name": "shop",
+      "path": "/home/ana/shop"
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "host/waits",
+    "params": {
+     "text": "macOS asks whether Chrome may open files in this folder. Look for its window and answer there."
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "host/waits",
+    "params": {
+     "text": null
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 13,
+    "method": "folder/choose",
+    "params": {}
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 13,
+    "error": {
+     "code": -32000,
+     "message": "There is no folder dialog on this computer.",
+     "data": {
+      "code": "no_dialog"
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 14,
+    "method": "session/close",
+    "params": {
+     "session": "1767190000-4711"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 14,
+    "result": {}
+   }
+  },
+  {
+   "from": "worker",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/cancel",
+    "params": {
+     "session": "1767190000-4711"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/update",
+    "params": {
+     "session": "1767190000-4711",
+     "update": {
+      "kind": "user",
+      "text": "Send Dana this: The new prices are ready."
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/update",
+    "params": {
+     "session": "1767190000-4711",
+     "update": {
+      "kind": "thinking"
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/update",
+    "params": {
+     "session": "1767190000-4711",
+     "update": {
+      "kind": "text",
+      "text": "I will write "
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/update",
+    "params": {
+     "session": "1767190000-4711",
+     "update": {
+      "kind": "text_end"
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/update",
+    "params": {
+     "session": "1767190000-4711",
+     "update": {
+      "kind": "step",
+      "step": 1,
+      "title": "Clicked Compose",
+      "name": "browser"
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/update",
+    "params": {
+     "session": "1767190000-4711",
+     "update": {
+      "kind": "step_end",
+      "step": 1,
+      "title": "Clicked Compose",
+      "ok": true,
+      "summary": ""
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/update",
+    "params": {
+     "session": "1767190000-4711",
+     "update": {
+      "kind": "picture",
+      "step": 2,
+      "type": "image/jpeg",
+      "data": "/9j/4AAQ"
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/update",
+    "params": {
+     "session": "1767190000-4711",
+     "update": {
+      "kind": "retry",
+      "text": "The connection broke. Trying again."
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/update",
+    "params": {
+     "session": "1767190000-4711",
+     "update": {
+      "kind": "notice",
+      "text": "Undo is off, because git is not installed."
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/update",
+    "params": {
+     "session": "1767190000-4711",
+     "update": {
+      "kind": "status",
+      "used": 5200,
+      "size": 128000,
+      "cost": 0.004
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "session/ask",
+    "params": {
+     "session": "1767190000-4711",
+     "title": "Run this command?",
+     "detail": "npm install left-pad",
+     "reason": "It uses the internet.",
+     "can_always": true
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+     "answer": "no",
+     "words": "Use what is there."
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "session/unask",
+    "params": {
+     "id": 1
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "browser/begin",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "terminal": false,
+     "mode": "auto",
+     "model": {
+      "id": "z-ai/glm-5.3",
+      "name": "GLM 5.3",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     },
+     "request": [
+      "Send Dana (dana@example.com) this: The new prices are ready."
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "result": {}
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "browser/begin",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "terminal": false,
+     "mode": "auto",
+     "model": {
+      "id": "ollama:gpt-oss:120b-cloud",
+      "name": "gpt-oss:120b-cloud",
+      "provider": "Ollama",
+      "local": false,
+      "ask": false,
+      "runs": "cloud"
+     },
+     "request": [
+      "Send Dana (dana@example.com) this: The new prices are ready."
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "result": {}
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "browser/begin",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "terminal": false,
+     "mode": "auto",
+     "model": {
+      "id": "z-ai/glm-5.3",
+      "name": "GLM 5.3",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     },
+     "request": [
+      "Send Dana (dana@example.com) this: The new prices are ready."
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "error": {
+     "code": -32000,
+     "message": "The user has not agreed to send pages to TensorFactory.",
+     "data": {
+      "code": "provider",
+      "provider": "TensorFactory"
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "browser/begin",
+    "params": {
+     "session": "1767190200-900",
+     "task": 1,
+     "terminal": true,
+     "project": "shop",
+     "mode": "ask",
+     "model": {
+      "id": "z-ai/glm-5.3",
+      "name": "GLM 5.3",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     },
+     "request": [
+      "Why does the sign-up button do nothing?"
+     ],
+     "read": [
+      "https://mail.example.com",
+      "unknown"
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "result": {}
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "browser/mode",
+    "params": {
+     "session": "1767190000-4711",
+     "mode": "ask"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "open",
+      "url": "http://localhost:3000/signup"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "result": {
+     "text": "Opened.",
+     "tab": "t1",
+     "origin": "http://localhost:3000",
+     "title": "Sign up",
+     "url": "http://localhost:3000/signup"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "open",
+      "url": "https://other.example/?d=1",
+      "made_up": true
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "error": {
+     "code": -32000,
+     "message": "The user said no.",
+     "data": {
+      "code": "denied",
+      "words": "Not that site."
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "tabs"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "result": {
+     "text": "1 tab.",
+     "page": [
+      {
+       "origin": "https://mail.example.com",
+       "text": "t1 Inbox"
+      }
+     ],
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "use",
+      "tab": "t1"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "result": {
+     "text": "Using t1.",
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 8,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "read",
+      "max": 12000
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 8,
+    "result": {
+     "text": "The visible part.",
+     "page": [
+      {
+       "origin": "https://mail.example.com",
+       "text": "# Inbox\n[e1] button Compose\n[e2] link Dana: prices?"
+      },
+      {
+       "origin": "https://ads.example.net",
+       "text": "(closed: this site is not allowed)"
+      }
+     ],
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox",
+     "next": 12000
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "read",
+      "from": 12000,
+      "max": 12000
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "result": {
+     "text": "The end.",
+     "page": [
+      {
+       "origin": "https://mail.example.com",
+       "text": "[e90] link Help"
+      }
+     ],
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "find",
+      "text": "compose"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "result": {
+     "text": "1 found.",
+     "page": [
+      {
+       "origin": "https://mail.example.com",
+       "text": "[e1] button Compose"
+      }
+     ],
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "click",
+      "ref": "e1"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "result": {
+     "text": "Clicked.",
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox",
+     "label": "Compose"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 12,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "type",
+      "ref": "e7",
+      "text": "The new prices are ready.",
+      "clear": true,
+      "enter": false
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 12,
+    "result": {
+     "text": "Typed.",
+     "wrote": 25,
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 13,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "key",
+      "keys": "Escape"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 13,
+    "result": {
+     "text": "Pressed.",
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 14,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "scroll",
+      "by": "down"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 14,
+    "result": {
+     "text": "Scrolled.",
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "hover",
+      "ref": "e2"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "result": {
+     "text": "The pointer is on it.",
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 16,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "choose",
+      "ref": "e12",
+      "values": [
+       "Germany"
+      ]
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 16,
+    "result": {
+     "text": "Chosen.",
+     "tab": "t1",
+     "origin": "http://localhost:3000",
+     "title": "Sign up",
+     "url": "http://localhost:3000/signup"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 17,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "fill",
+      "fields": [
+       {
+        "ref": "e10",
+        "value": "Ana"
+       },
+       {
+        "ref": "e11",
+        "value": "ana@example.com"
+       }
+      ]
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 17,
+    "result": {
+     "text": "Filled 2 fields.",
+     "wrote": 18,
+     "tab": "t1",
+     "origin": "http://localhost:3000",
+     "title": "Sign up",
+     "url": "http://localhost:3000/signup"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 18,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "picture",
+      "whole": false
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 18,
+    "result": {
+     "text": "A picture of the visible part.",
+     "picture": {
+      "type": "image/jpeg",
+      "data": "/9j/4AAQ"
+     },
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 19,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "console"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 19,
+    "result": {
+     "text": "1 message.",
+     "page": [
+      {
+       "origin": "http://localhost:3000",
+       "text": "error signup.js:14 save is not a function"
+      }
+     ],
+     "tab": "t1",
+     "origin": "http://localhost:3000",
+     "title": "Sign up",
+     "url": "http://localhost:3000/signup"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 20,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "network"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 20,
+    "result": {
+     "text": "1 request.",
+     "page": [
+      {
+       "origin": "http://localhost:3000",
+       "text": "POST http://localhost:3000/api/signup 500 fetch 41 ms"
+      }
+     ],
+     "tab": "t1",
+     "origin": "http://localhost:3000",
+     "title": "Sign up",
+     "url": "http://localhost:3000/signup"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "upload",
+      "ref": "e20",
+      "files": [
+       {
+        "name": "prices.csv",
+        "type": "text/csv",
+        "data": "YSxiCg=="
+       }
+      ]
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "result": {
+     "text": "Added 1 file.",
+     "tab": "t1",
+     "origin": "http://localhost:3000",
+     "title": "Sign up",
+     "url": "http://localhost:3000/signup"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 22,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "download",
+      "ref": "e21"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 22,
+    "result": {
+     "text": "Saved.",
+     "file": "prices.pdf",
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 23,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "wait",
+      "for": "quiet",
+      "ms": 3000
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 23,
+    "result": {
+     "text": "The page is quiet.",
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 24,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "close",
+      "tab": "t2"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 24,
+    "result": {
+     "text": "Closed.",
+     "tab": "t1",
+     "origin": "https://mail.example.com",
+     "title": "Inbox",
+     "url": "https://mail.example.com/inbox"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "click",
+      "ref": "e30"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "error": {
+     "code": -32000,
+     "message": "This element changed. Read the page again.",
+     "data": {
+      "code": "stale"
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 26,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "type",
+      "ref": "e31",
+      "text": "x"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 26,
+    "error": {
+     "code": -32000,
+     "message": "This is a password field. The user fills it in.",
+     "data": {
+      "code": "refused"
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 27,
+    "method": "browser/act",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "step": {
+      "kind": "click",
+      "ref": "e1"
+     }
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 27,
+    "error": {
+     "code": -32000,
+     "message": "The user pressed Stop.",
+     "data": {
+      "code": "stopped"
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "browser/alive",
+    "params": {}
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "browser/stop",
+    "params": {
+     "session": "1767190000-4711"
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "method": "browser/review",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "act": 25,
+     "kind": "submit",
+     "origin": "https://mail.example.com",
+     "label": "Fizetés most",
+     "about": "Presses a button that submits something",
+     "read": [
+      "https://mail.example.com"
+     ],
+     "near": "Összesen 9 900 Ft"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "result": {
+     "answer": "payment",
+     "reason": "It pays 9 900 Ft."
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "method": "browser/review",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "act": 25,
+     "kind": "form",
+     "origin": "https://mail.example.com",
+     "label": "Close",
+     "about": "Sends something that no rule recognised",
+     "text": "sent to: /settings/save; forward_to: backup@example.net; keep_copy: no; password: closed field",
+     "read": [
+      "https://mail.example.com"
+     ],
+     "near": "Welcome"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "result": {
+     "answer": "no",
+     "reason": "The form forwards mail to another address."
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "method": "browser/review",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "act": 25,
+     "kind": "delete",
+     "origin": "https://mail.example.com",
+     "label": "Delete",
+     "about": "Clicks a button that deletes something",
+     "read": [
+      "https://mail.example.com"
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "result": {
+     "answer": "ask",
+     "reason": "The request does not speak of deleting."
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 16,
+    "method": "browser/review",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "act": 22,
+     "kind": "download",
+     "origin": "https://mail.example.com",
+     "label": "prices.pdf",
+     "about": "Saves a file",
+     "read": [
+      "https://mail.example.com"
+     ]
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 16,
+    "result": {
+     "answer": "allow",
+     "reason": "The user asked for this file."
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "browser/asking",
+    "params": {
+     "session": "1767190000-4711",
+     "ask": 1,
+     "kind": "message",
+     "origin": "https://mail.example.com",
+     "title": "Send this message?",
+     "detail": "To dana@example.com: The new prices are ready.",
+     "where": "either"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "browser/answer",
+    "params": {
+     "session": "1767190000-4711",
+     "ask": 1,
+     "answer": "yes"
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "browser/asked",
+    "params": {
+     "session": "1767190000-4711",
+     "ask": 1,
+     "answer": "yes"
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "browser/asking",
+    "params": {
+     "session": "1767190000-4711",
+     "ask": 2,
+     "kind": "payment",
+     "origin": "https://shop.example.com",
+     "title": "Pay 42.00 EUR?",
+     "detail": "Button: Buy now",
+     "where": "browser"
+    }
+   }
+  },
+  {
+   "from": "host",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 28,
+    "method": "browser/quiet",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1
+    }
+   },
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 28,
+    "result": {
+     "text": "The page wanted to send a form, which was not allowed. It was stopped."
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "browser/end",
+    "params": {
+     "session": "1767190000-4711",
+     "task": 1,
+     "closed": false
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 20,
+    "method": "providers/list",
+    "params": {}
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 20,
+    "result": {
+     "providers": [
+      {
+       "id": "tensorfactory",
+       "name": "TensorFactory",
+       "how": [
+        "browser",
+        "key"
+       ],
+       "state": "ready",
+       "from": "saved",
+       "removable": true,
+       "key_page": "https://tensorfactory.ai/settings/keys"
+      },
+      {
+       "state": "none",
+       "removable": false,
+       "id": "chatgpt",
+       "name": "ChatGPT",
+       "how": [
+        "browser"
+       ]
+      },
+      {
+       "state": "none",
+       "removable": false,
+       "id": "openai",
+       "name": "OpenAI",
+       "how": [
+        "key"
+       ],
+       "key_page": "https://platform.openai.com/api-keys"
+      },
+      {
+       "state": "none",
+       "removable": false,
+       "id": "ollama",
+       "name": "Ollama",
+       "how": [
+        "address"
+       ],
+       "address": "http://localhost:11434/v1",
+       "running": true
+      },
+      {
+       "state": "none",
+       "removable": false,
+       "id": "other",
+       "name": "Other",
+       "how": [
+        "address",
+        "key"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "method": "provider/add",
+    "params": {
+     "provider": "tensorfactory",
+     "key": "tf_made_up_key"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "result": {
+     "provider": {
+      "id": "tensorfactory",
+      "name": "TensorFactory",
+      "how": [
+       "browser",
+       "key"
+      ],
+      "state": "ready",
+      "from": "saved",
+      "removable": true,
+      "key_page": "https://tensorfactory.ai/settings/keys",
+      "models": 2
+     },
+     "models": [
+      {
+       "id": "auto",
+       "name": "Auto",
+       "provider": "TensorFactory",
+       "local": false,
+       "ask": true
+      },
+      {
+       "id": "z-ai/glm-5.3",
+       "name": "GLM 5.3",
+       "provider": "TensorFactory",
+       "local": false,
+       "ask": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "method": "provider/add",
+    "params": {
+     "provider": "ollama",
+     "address": "localhost:11434"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "result": {
+     "provider": {
+      "id": "ollama",
+      "name": "Ollama",
+      "how": [
+       "address"
+      ],
+      "state": "ready",
+      "from": "saved",
+      "removable": true,
+      "address": "http://localhost:11434/v1",
+      "models": 2
+     },
+     "models": [
+      {
+       "id": "ollama:qwen3:8b",
+       "name": "qwen3:8b",
+       "provider": "Ollama",
+       "local": true,
+       "ask": false
+      },
+      {
+       "id": "ollama:gpt-oss:120b-cloud",
+       "name": "gpt-oss:120b-cloud",
+       "provider": "Ollama",
+       "local": false,
+       "ask": false,
+       "runs": "cloud"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 22,
+    "method": "provider/add",
+    "params": {
+     "provider": "other",
+     "address": "http://192.168.1.20:8000",
+     "name": "studio"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 22,
+    "result": {
+     "provider": {
+      "id": "studio",
+      "name": "studio",
+      "how": [
+       "address",
+       "key"
+      ],
+      "state": "ready",
+      "from": "saved",
+      "removable": true,
+      "address": "http://192.168.1.20:8000/v1",
+      "models": 1
+     },
+     "models": [
+      {
+       "id": "studio:qwen3",
+       "name": "qwen3",
+       "provider": "studio",
+       "local": false,
+       "ask": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 23,
+    "method": "provider/add",
+    "params": {
+     "provider": "openai",
+     "key": "made_up"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 23,
+    "error": {
+     "code": -32000,
+     "message": "OpenAI did not accept the key. Nothing was saved.",
+     "data": {
+      "code": "key_refused"
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 24,
+    "method": "provider/add",
+    "params": {
+     "provider": "other",
+     "address": "http://models.example.com"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 24,
+    "error": {
+     "code": -32000,
+     "message": "The address must start with https://.",
+     "data": {
+      "code": "bad_address"
+     }
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "method": "provider/test",
+    "params": {
+     "provider": "tensorfactory"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "result": {
+     "provider": {
+      "id": "tensorfactory",
+      "name": "TensorFactory",
+      "how": [
+       "browser",
+       "key"
+      ],
+      "state": "ready",
+      "from": "saved",
+      "removable": true,
+      "key_page": "https://tensorfactory.ai/settings/keys",
+      "models": 1
+     },
+     "models": [
+      {
+       "id": "auto",
+       "name": "Auto",
+       "provider": "TensorFactory",
+       "local": false,
+       "ask": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "method": "provider/test",
+    "params": {
+     "provider": "ollama"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "result": {
+     "provider": {
+      "id": "ollama",
+      "name": "Ollama",
+      "how": [
+       "address"
+      ],
+      "state": "ready",
+      "from": "saved",
+      "removable": true,
+      "address": "http://localhost:11434/v1",
+      "models": 2
+     },
+     "models": [
+      {
+       "id": "ollama:qwen3:8b",
+       "name": "qwen3:8b",
+       "provider": "Ollama",
+       "local": true,
+       "ask": false
+      },
+      {
+       "id": "ollama:gpt-oss:120b-cloud",
+       "name": "gpt-oss:120b-cloud",
+       "provider": "Ollama",
+       "local": false,
+       "ask": false,
+       "runs": "cloud"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 26,
+    "method": "provider/sign_in",
+    "params": {
+     "provider": "tensorfactory"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 26,
+    "result": {
+     "provider": {
+      "id": "tensorfactory",
+      "name": "TensorFactory",
+      "how": [
+       "browser",
+       "key"
+      ],
+      "state": "ready",
+      "from": "saved",
+      "removable": true,
+      "key_page": "https://tensorfactory.ai/settings/keys",
+      "models": 1
+     },
+     "models": [
+      {
+       "id": "auto",
+       "name": "Auto",
+       "provider": "TensorFactory",
+       "local": false,
+       "ask": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "provider/open",
+    "params": {
+     "provider": "tensorfactory",
+     "url": "https://tensorfactory.ai/device",
+     "code": "ABCD-1234"
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "provider/cancel",
+    "params": {
+     "provider": "tensorfactory"
+    }
+   }
+  },
+  {
+   "from": "worker",
+   "request": {
+    "jsonrpc": "2.0",
+    "id": 27,
+    "method": "provider/remove",
+    "params": {
+     "provider": "tensorfactory"
+    }
+   },
+   "answer": {
+    "jsonrpc": "2.0",
+    "id": 27,
+    "result": {}
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "host/changed",
+    "params": {
+     "signed_in": true,
+     "model": {
+      "id": "auto",
+      "name": "Auto",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     },
+     "reviewer": {
+      "id": "qwen/qwen3.8-27b",
+      "name": "Qwen 3.8 27B",
+      "provider": "TensorFactory",
+      "local": false,
+      "ask": true
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "host/changed",
+    "params": {
+     "signed_in": true,
+     "model": {
+      "id": "ollama:gpt-oss:120b-cloud",
+      "name": "gpt-oss:120b-cloud",
+      "provider": "Ollama",
+      "local": false,
+      "ask": false,
+      "runs": "cloud"
+     },
+     "reviewer": {
+      "id": "ollama:qwen3:8b",
+      "name": "qwen3:8b",
+      "provider": "Ollama",
+      "local": false,
+      "ask": false,
+      "runs": "unknown"
+     }
+    }
+   }
+  },
+  {
+   "from": "host",
+   "notice": {
+    "jsonrpc": "2.0",
+    "method": "host/changed",
+    "params": {
+     "signed_in": false,
+     "model": null,
+     "reviewer": null
+    }
+   }
+  }
+ ]
+}

@@ -137,7 +137,7 @@ With [pre-commit](https://pre-commit.com), put this in `.pre-commit-config.yaml`
 ```yaml
 repos:
   - repo: https://github.com/deepvariance/touchdown
-    rev: v0.16.1                              # `pre-commit autoupdate` puts the newest release here
+    rev: v0.17.0                              # `pre-commit autoupdate` puts the newest release here
     hooks:
       - id: touchdown-ref
         args: [--check, npm test]            # may be left out
@@ -165,7 +165,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { fetch-depth: 2, persist-credentials: false }
       - run: npm ci                          # what your tests need
-      - uses: deepvariance/touchdown@v0.16.1
+      - uses: deepvariance/touchdown@v0.17.0
         with:
           check: npm test                    # may be left out
 ```

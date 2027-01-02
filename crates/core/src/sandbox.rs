@@ -177,6 +177,8 @@ impl Limits {
         let own = Home::default_path();
         let mut hide = own_secrets(&own);
         hide.push(root.join(".brain/sessions"));
+        // The way to the user's browser: its key and its socket.
+        hide.push(crate::browser::folder(&own));
         // Programs in there run outside the sandbox. The settings folder can be in a place that is writable.
         protect.push(own.path(crate::apps::FOLDER));
         protect.extend(crate::caches::no_sign_in());

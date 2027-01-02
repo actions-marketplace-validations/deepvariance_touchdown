@@ -4,6 +4,7 @@ pub mod account;
 pub mod agent;
 pub mod apps;
 pub mod bench;
+pub mod browser;
 mod caches;
 mod cargo;
 pub mod checkpoint;
@@ -14,6 +15,7 @@ mod edit;
 mod entries;
 pub mod fetch;
 mod folders;
+pub mod foreign;
 pub mod git;
 pub mod hooks;
 #[cfg(test)]

@@ -224,7 +224,7 @@ pub(crate) fn refused(text: &str) -> Option<String> {
     })
 }
 
-fn show(p: &Path) -> String {
+pub(crate) fn show(p: &Path) -> String {
     p.strip_prefix(user_home()).map_or_else(|_| p.display().to_string(), |p| format!("~/{}", p.display()))
 }
 

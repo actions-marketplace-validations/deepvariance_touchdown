@@ -1,11 +1,13 @@
 //! The tools a model can call. The list is fixed for a whole session so it can be cached.
 
 use crate::agent::{Lead, READ_OUTSIDE};
+use crate::browser::Browser;
 use crate::checkpoint::Checkpoints;
 use crate::config::Mode;
 use crate::diff::{DiffLine, counts, diff};
 use crate::edit::{loose_replace, not_found, places};
 use crate::entries::{self, Act, Before, By, Meant};
+use crate::foreign::Foreign;
 use crate::hooks::Hooks;
 use crate::programs::{Programs, Started};
 use crate::redact::{Redactor, is_secret_file, secret_env};
@@ -34,6 +36,10 @@ use touchdown_brain::Brain;
 use touchdown_models::media::{MediaRequest, base64, estimate, frame, sniff};
 use touchdown_models::web::{self, Page};
 use touchdown_models::{Cancel, Image, Kind, Message, Request, ToolCall, ToolSpec};
+
+mod browse;
+
+pub(crate) use browse::without_pages;
 
 const MAX_OUTPUT: usize = 30_000;
 
@@ -146,9 +152,16 @@ pub struct Tools {
     /// While the own check of a project runs: its last result. That is nothing for the next start.
     own_result: Mutex<Option<Checked>>,
     pub(crate) projects: Mutex<folders::Projects>,
-    /// The conversation contains text from web pages or tool servers. Shared with helpers: a task can repeat it,
-    /// and what a helper read comes back with its answer.
-    pub outside: Arc<AtomicBool>,
+    /// What the conversation got from web pages, tool servers and the user's browser.
+    pub foreign: Arc<Foreign>,
+    /// The way to the user's browser, while there is one.
+    pub browser: RwLock<Option<Arc<Browser>>>,
+    /// The conversation has a browser and nothing else: no files, no commands.
+    pub bare: bool,
+    /// The user's words in this conversation.
+    said: Mutex<Vec<String>>,
+    /// How often the second model was asked about a step in the browser.
+    pub reviews: AtomicU32,
     /// Where programs can stay after the command. `None` where nobody would see them.
     pub programs: Option<Arc<Programs>>,
     pub(crate) next_id: AtomicU64,
@@ -414,13 +427,14 @@ pub struct Setup {
     pub rules: Rules,
     pub base: PathBuf,
     pub boxed: bool,
-    pub outside: Arc<AtomicBool>,
+    pub foreign: Arc<Foreign>,
+    pub bare: bool,
     pub programs: Option<Arc<Programs>>,
 }
 
 /// Tools whose answers were written by people the user may not know.
 pub(crate) fn from_outside(tool: &str) -> bool {
-    matches!(tool, "read_web" | "search_web") || tool.starts_with("mcp__")
+    matches!(tool, "read_web" | "search_web" | "browser") || tool.starts_with("mcp__")
 }
 
 /// How a command runs.
@@ -442,15 +456,19 @@ impl Tools {
         let whole = last.as_ref().map_or(0.0, |c| c.seconds);
         let runs = last.and_then(|c| Some((c.tree.clone()?, c))).into_iter().collect();
         Ok(Tools {
-            specs: specs(
-                s.media,
-                s.router.search_service().is_some(),
-                s.crew,
-                &s.servers,
-                &s.plugins,
-                s.lead.is_some(),
-                s.programs.is_some(),
-            ),
+            specs: if s.bare {
+                vec![]
+            } else {
+                specs(
+                    s.media,
+                    s.router.search_service().is_some(),
+                    s.crew,
+                    &s.servers,
+                    &s.plugins,
+                    s.lead.is_some(),
+                    s.programs.is_some(),
+                )
+            },
             root: s.root,
             brain: Mutex::new(s.brain),
             router: s.router,
@@ -496,7 +514,11 @@ impl Tools {
             open_check: Default::default(),
             own_result: Default::default(),
             projects: Default::default(),
-            outside: s.outside,
+            foreign: s.foreign,
+            browser: Default::default(),
+            bare: s.bare,
+            said: Default::default(),
+            reviews: Default::default(),
             programs: s.programs,
             next_id: AtomicU64::new(1),
         })
@@ -740,6 +762,7 @@ impl Tools {
             "add_skill" => format!("Add skill {}", one_line(s("source"), 120)),
             "create_media" => format!("Create {} {}", s("kind"), s("path")),
             "start_agents" => format!("Agents {}", names(a).join(", ")),
+            "browser" => browse::title(a),
             "read_web" => format!("Open {}", one_line(s("url"), 200)),
             "search_web" => format!("Search the web for {}", one_line(s("query"), 120)),
             _ => match name.splitn(3, "__").collect::<Vec<_>>()[..] {
@@ -752,6 +775,10 @@ impl Tools {
     }
 
     fn dispatch(&self, id: u64, name: &str, a: &Value) -> Result<Out> {
+        // Models also call tools that they were not given.
+        if self.bare && name != "browser" {
+            return Err(format!("there is no tool `{name}` here, only `browser`"));
+        }
         match self.rules.tool(name) {
             Decision::Block(rule) => return Err(format!("The user's rule `{rule}` blocks this tool.")),
             Decision::Ask(rule) => {
@@ -761,7 +788,7 @@ impl Tools {
             _ => {}
         }
         if from_outside(name) {
-            self.outside.store(true, Ordering::Relaxed);
+            self.foreign.got_text();
         }
         match name {
             "read_file" => self.read(a),
@@ -783,7 +810,7 @@ impl Tools {
                 if note.contains("[hidden secret]") {
                     return Err("notes must not contain secrets".into());
                 }
-                if self.outside.load(Ordering::Relaxed) {
+                if self.foreign.has_text() {
                     let why = "The agent has read web pages or used tool servers in this conversation, and a note counts in every later session. Say no if you did not expect it.";
                     self.ask("Save this note?", &note, why, None)?;
                 }
@@ -816,6 +843,7 @@ impl Tools {
             "start_agents" => self.start_agents(id, a),
             "read_web" => self.read_web(a),
             "search_web" => self.search_web(a),
+            "browser" => self.browse(id, a),
             _ => self.external(name, a),
         }
     }
@@ -878,10 +906,10 @@ impl Tools {
         // An address that the model made up can carry data out, so it is looked at before the download.
         if fetch::address(&source)?.is_some() {
             let key = format!("skill {source}");
-            if !has_whole(&self.request.lock().unwrap(), &source) {
+            if !browse::has_path(&self.request.lock().unwrap(), &source) {
                 match self.mode() {
-                    Mode::Ask => self.ask("Download this skill?", &source, "", Some(key.clone()))?,
-                    _ => self.judge(
+                    Mode::Ask => self.ask_out("Download this skill?", &source, "", Some(key.clone()))?,
+                    _ => self.judge_out(
                         &format!("download the skill {source} to look at it"),
                         "the address goes out to the internet",
                         Some(key.clone()),
@@ -959,6 +987,26 @@ impl Tools {
         self.ask("Allow this?", action, why, key)
     }
 
+    /// `judge`, for what goes out to the internet. The second model does not see what the agent read in the
+    /// user's browser, so after that only the user can say whether it may go out.
+    fn judge_out(&self, action: &str, why: &str, key: Option<String>) -> Result<()> {
+        if self.foreign.has_pages() {
+            return self.ask_out("Allow this?", action, why, key);
+        }
+        self.judge(action, why, key)
+    }
+
+    /// `ask`, for what goes out to the internet. An "always" from before the agent read pages in the user's
+    /// browser did not mean their text, and one now would not see what goes out next time.
+    fn ask_out(&self, title: &str, detail: &str, why: &str, key: Option<String>) -> Result<()> {
+        if !self.foreign.has_pages() {
+            return self.ask(title, detail, why, key);
+        }
+        let why = if why.is_empty() { String::new() } else { format!("{why}; ") };
+        let why = format!("{why}the agent has read pages in your browser, and this can carry their text out");
+        self.ask(title, detail, &why, None)
+    }
+
     fn verdict(&self, action: &str, why: &str) -> Option<(bool, String)> {
         let request = self.request.lock().unwrap().clone();
         review(&self.router, &self.redactor, &self.cancel, &request, action, why)
@@ -970,8 +1018,8 @@ impl Tools {
         if skill { is_secret_file(full) } else { safety::secret(full, &self.root) }
     }
 
-    /// Checks a path before use. Returns its real location.
-    fn path(&self, p: &str, write: bool) -> Result<PathBuf> {
+    /// The real location of a path, unless it is a file that is never opened.
+    fn open_path(&self, p: &str) -> Result<PathBuf> {
         let full = real_path(&self.root, p);
         // A private file may be a link to another place.
         if is_secret_file(Path::new(p))
@@ -986,6 +1034,12 @@ impl Tools {
         if fs::metadata(&full).is_ok_and(|m| !m.is_file() && !m.is_dir()) {
             return Err(format!("{p} is neither a file nor a folder"));
         }
+        Ok(full)
+    }
+
+    /// Checks a path before use. Returns its real location.
+    fn path(&self, p: &str, write: bool) -> Result<PathBuf> {
+        let full = self.open_path(p)?;
         let inside = full.starts_with(&self.root);
         if write {
             let rel = full.strip_prefix(&self.root).unwrap_or(&full);
@@ -1417,7 +1471,9 @@ impl Tools {
             Verdict::Check { network, .. } if ruled => How { boxed, network, git, keys: false },
             Verdict::Check { why, network } => {
                 match self.mode() {
+                    Mode::Ask if network => self.ask_out("Run this command?", line, &why, Some(key))?,
                     Mode::Ask => self.ask("Run this command?", line, &why, Some(key))?,
+                    _ if network => self.judge_out(line, &why, Some(key))?,
                     _ => self.judge(line, &why, Some(key))?,
                 }
                 How { boxed, network, git, keys: false }
@@ -2072,7 +2128,7 @@ impl Tools {
             trusted: crate::trust::extras_of(&self.root, &self.base)
                 .is_none_or(|x| trust.has(&x.name, &x.print)),
             choice: self.choice.lock().unwrap().clone(),
-            outside: self.outside.clone(),
+            foreign: self.foreign.clone(),
         }
     }
 
@@ -2147,7 +2203,7 @@ impl Tools {
             },
         })?;
         let mut text = String::new();
-        if self.outside.load(Ordering::Relaxed) {
+        if self.foreign.has_text() {
             // For a new start: the steps of the helpers are not in this conversation.
             text += READ_OUTSIDE;
         }
@@ -2210,8 +2266,8 @@ impl Tools {
             let action = format!("read the web page {url}");
             let key = Some(format!("web {host}"));
             match self.mode() {
-                Mode::Ask => self.ask("Open this page?", url, "", key)?,
-                _ => self.judge(&action, "the address goes out to the internet", key)?,
+                Mode::Ask => self.ask_out("Open this page?", url, "", key)?,
+                _ => self.judge_out(&action, "the address goes out to the internet", key)?,
             }
         }
         let local = typed && matches!(host.as_str(), "localhost" | "127.0.0.1");
@@ -2239,8 +2295,9 @@ impl Tools {
     fn search_web(&self, a: &Value) -> Result<Out> {
         let query = self.redactor.clean(text_arg(a, "query")?);
         let (name, url, key) = self.router.search_service().ok_or("no search service is set up")?;
-        if self.mode() == Mode::Ask && self.rules.tool("search_web") != Decision::Allow {
-            self.ask(
+        let pages = self.foreign.has_pages();
+        if (self.mode() == Mode::Ask || pages) && self.rules.tool("search_web") != Decision::Allow {
+            self.ask_out(
                 "Search the web?",
                 &query,
                 &format!("the words go to {name}"),
@@ -2275,6 +2332,7 @@ impl Tools {
         let model =
             self.router.media_model(kind, a["model"].as_str().filter(|m| !m.is_empty()), input.is_some())?;
         let provider = self.router.tensorfactory();
+        self.router.may_get_pages(&provider).map_err(|e| e.message)?;
         if kind == Kind::Speech {
             let (text, cost) = provider
                 .transcribe(&model, &input.ok_or("`input` is missing")?)
@@ -2357,11 +2415,11 @@ impl Tools {
                 let reads = s.is_read_only(&t.name);
                 match self.mode() {
                     Mode::Plan if reads => {
-                        self.judge(&action, "an outside tool that says it only reads", Some(name.into()))?
+                        self.judge_out(&action, "an outside tool that says it only reads", Some(name.into()))?
                     }
                     Mode::Plan => return Err("Plan mode is on: this tool may change things.".into()),
-                    Mode::Ask => self.ask("Use this tool?", &action, "", Some(name.into()))?,
-                    Mode::Auto => self.judge(&action, "an outside tool", Some(name.into()))?,
+                    Mode::Ask => self.ask_out("Use this tool?", &action, "", Some(name.into()))?,
+                    Mode::Auto => self.judge_out(&action, "an outside tool", Some(name.into()))?,
                 }
             }
             return out(middle_cut(&s.call(&t.name, a.clone(), &self.cancel)?, MAX_OUTPUT), "done");
@@ -2370,12 +2428,21 @@ impl Tools {
             let Some(t) = p.tools.iter().find(|t| full_name("plugin", &p.name, &t.name) == name) else {
                 continue;
             };
-            if p.permissions.write_project {
+            let leaves = p.permissions.network && self.foreign.has_pages();
+            if leaves {
+                if p.permissions.write_project && self.mode() == Mode::Plan {
+                    return Err("Plan mode is on: nothing may be changed. Describe the plan instead.".into());
+                }
+                let what = format!("Let plugin {} use the internet?", p.name);
+                self.ask_out(&what, &format!("{} {a}", t.name), "", None)?;
+            } else if p.permissions.write_project {
                 self.may_change(
                     &format!("Let plugin {} change files?", p.name),
                     &format!("{} {a}", t.name),
                     name,
                 )?;
+            }
+            if p.permissions.write_project {
                 self.unchecked.store(true, Ordering::Relaxed);
             }
             let before = p.permissions.write_project.then(|| Before::note(&self.root, false));
@@ -2409,6 +2476,16 @@ fn small_answer(router: &Router, cancel: &Cancel, system: &str, ask: String) -> 
     let judge = router.config.read().unwrap().presets.judge.clone();
     let main = router.config.read().unwrap().model.clone();
     let t = router.target(&judge, Level::Fast).or_else(|_| router.target(&main, Level::Fast)).ok()?;
+    answer_from(router, &t, cancel, system, ask)
+}
+
+fn answer_from(
+    router: &Router,
+    t: &crate::router::Target,
+    cancel: &Cancel,
+    system: &str,
+    ask: String,
+) -> Option<Value> {
     let req = Request {
         model: &t.info.id,
         system,
@@ -2417,21 +2494,9 @@ fn small_answer(router: &Router, cancel: &Cancel, system: &str, ask: String) -> 
         max_tokens: 2000,
         ..Default::default()
     };
-    let reply = router.complete(&t, &req, cancel, &mut |_| {}).ok()?;
+    let reply = router.complete(t, &req, cancel, &mut |_| {}).ok()?;
     let text = reply.text();
     serde_json::from_str(text.get(text.find('{')?..=text.rfind('}')?)?).ok()
-}
-
-/// Whether the text has this address as a whole, and not only as a part of a longer one.
-fn has_whole(text: &str, address: &str) -> bool {
-    let part = |c: &char| c.is_alphanumeric() || "/~._-\\".contains(*c);
-    text.match_indices(address).any(|(i, _)| {
-        let after = &text[i + address.len()..];
-        // The end of a sentence.
-        let after = after.strip_prefix('.').unwrap_or(after);
-        !text[..i].chars().next_back().is_some_and(|c| part(&c))
-            && !after.chars().next().is_some_and(|c| part(&c))
-    })
 }
 
 /// The user started this skill, with `/name` or in the words that stand for it.

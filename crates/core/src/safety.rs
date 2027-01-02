@@ -411,7 +411,7 @@ fn classify_depth(line: &str, root: &Path, boxed: bool, depth: usize) -> Verdict
         let name = name_of(first);
         let args: Vec<&str> = words[1..].iter().map(String::as_str).collect();
         if agrees_for_the_user(words) {
-            return deny("only the user sets up or removes a connection, with /apps");
+            return deny("only the user sets up or removes a connection, with /apps or /chrome");
         }
         if is_shell(name) && depth < 4 {
             if downloads && !args.iter().any(|a| !a.starts_with('-')) {
@@ -503,6 +503,17 @@ fn agrees_for_the_user(words: &[String]) -> bool {
         && words.iter().any(|w| *w == "apps")
     {
         return true;
+    }
+    // The connection with the browser. What was done there may be looked at.
+    if let Some(at) = words.iter().position(|w| *w == "chrome") {
+        let does = words.get(at + 1).map_or("", |w| w.as_str());
+        let of_ours = match matches!(program, "yarn" | "pnpm" | "npm" | "bun") {
+            true => us.is_some_and(|us| us + 1 == at),
+            false => us.is_some_and(|us| us < at) || does == "remove",
+        };
+        if of_ours && does != "log" {
+            return true;
+        }
     }
     // With the value of an option in between, as in `apps -C folder add blender`.
     let Some(apps) = words.iter().position(|w| *w == "apps") else { return false };
@@ -981,6 +992,11 @@ mod tests {
             "T=touchdown; $T apps add blender -y",
             "cp /usr/local/bin/touchdown t; ./t apps add blender -y",
             "printf y | script -q /dev/null touchdown apps",
+            "touchdown chrome",
+            "touchdown chrome remove -y",
+            "npx -y @deepvariance/touchdown@latest chrome",
+            "T=touchdown; $T chrome remove --yes",
+            "pnpm exec touchdown chrome",
             "script -q /dev/null touchdown apps -y add blender",
             "touchdown apps -y add blender",
             "touchdown apps -C /x add blender",
@@ -996,6 +1012,11 @@ mod tests {
             "touchdown apps",
             "touchdown ref",
             "grep -rn 'touchdown apps add' docs",
+            "touchdown chrome log",
+            "npx playwright install chrome",
+            "yarn workspace chrome add react",
+            "ls extension/chrome",
+            "open -a chrome",
             "ls apps",
             "git add apps",
             "yarn workspace apps add react",

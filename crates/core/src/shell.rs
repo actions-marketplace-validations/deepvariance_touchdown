@@ -320,7 +320,24 @@ impl Drop for Group {
     fn drop(&mut self) {
         self.stop();
         let _ = self.watcher.kill();
-        let _ = self.watcher.wait();
+        reap(&mut self.watcher);
+    }
+}
+
+/// Waits for a program that was ended. In rare cases macOS loses that signal when the program is held in the same
+/// moment, and it would stay frozen for ever. So the signal is sent again until the program is gone.
+pub(crate) fn reap(p: &mut Child) {
+    let mut pause = 1;
+    while let Ok(None) = p.try_wait() {
+        std::thread::sleep(Duration::from_millis(pause));
+        pause = (pause * 2).min(50);
+        if pause == 50 {
+            let _ = p.kill();
+            #[cfg(unix)]
+            unsafe {
+                libc::kill(p.id() as i32, libc::SIGCONT);
+            }
+        }
     }
 }
 
@@ -377,7 +394,7 @@ fn run_with(
         if timed_out || cancel.is_stopped() {
             group.stop();
             let _ = child.kill();
-            let _ = child.wait();
+            reap(&mut child);
             stopped = true;
             break None;
         }
@@ -493,6 +510,17 @@ mod tests {
             std::fs::remove_file(dir.join("go")).unwrap();
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_program_that_missed_the_signal_is_ended() {
+        // It is frozen and nobody has ended it yet, as after a signal that got lost.
+        let mut c = Command::new("/bin/sleep").arg("60").spawn().unwrap();
+        unsafe { libc::kill(c.id() as i32, libc::SIGSTOP) };
+        let began = Instant::now();
+        reap(&mut c);
+        assert!(began.elapsed() < Duration::from_secs(20));
+        assert!(!c.try_wait().unwrap().unwrap().success());
     }
 
     fn sh(s: &str, ms: u64) -> Output {

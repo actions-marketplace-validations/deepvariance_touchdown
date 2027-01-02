@@ -715,6 +715,117 @@ fn a_model_of_ollama_gets_what_fits() {
     assert!(told_about_room(&b)[0].contains("cannot have more"));
 }
 
+/// The address is on this computer every time. Where the model runs is another question.
+#[test]
+fn where_a_model_of_ollama_runs() {
+    let at = |tags: Option<Value>, model: &str| {
+        let b = ollama(None, 40_960);
+        if let Some(t) = tags {
+            b.fake.native.lock().unwrap().insert("tags".into(), json!({"models": t}));
+        }
+        let d = b.router.describe(&format!("ollama:{model}"));
+        (
+            d["local"] == true,
+            d["runs"].as_str().unwrap_or("").to_string(),
+            d["provider"].as_str().unwrap().to_string(),
+        )
+    };
+    let is = |local: bool, runs: &str, provider: &str| (local, runs.to_string(), provider.to_string());
+    let (here, cloud) = (is(true, "", "Ollama"), is(false, "cloud", "Ollama"));
+    let unknown = is(false, "unknown", "Ollama");
+    let far = |name: &str, host: &str| json!([{"name": name, "remote_host": host, "remote_model": "big"}]);
+    let list = json!([{"name": "qwen3:8b"}, {"name": "llama3.2:latest"}, {"name": "gpt-oss:cloud"}]);
+    assert_eq!(at(Some(list.clone()), "qwen3:8b"), here);
+    assert_eq!(at(Some(list.clone()), "llama3.2"), here);
+    // The field counts, whatever the name says: a cloud model can be copied to another name.
+    assert_eq!(at(Some(far("mine:8b", "https://ollama.com:443")), "mine:8b"), cloud);
+    assert_eq!(at(Some(far("mine:latest", "https://ollama.com")), "mine"), cloud);
+    assert_eq!(at(Some(json!([{"name": "mine:8b", "remote_model": "big"}])), "mine:8b"), cloud);
+    // Ollama also runs models on other servers, if its settings name them.
+    assert_eq!(
+        at(Some(far("mine:8b", "https://models.example")), "mine:8b"),
+        is(false, "", "models.example")
+    );
+    // Ollama itself goes by these names, also without the field.
+    assert_eq!(at(Some(list.clone()), "gpt-oss:cloud"), cloud);
+    // It does not answer, so the name decides, and a plain one promises nothing.
+    for m in ["gpt-oss:cloud", "gpt-oss:120b-cloud", "gpt-oss:120B-Cloud"] {
+        assert_eq!(at(None, m), cloud, "{m}");
+    }
+    for m in ["qwen3:8b", "my-cloud", "cloud", "cloud:8b"] {
+        assert_eq!(at(None, m), unknown, "{m}");
+    }
+    assert_eq!(at(Some(list), "not-in-the-list:8b"), unknown);
+
+    // Another program at an address on this computer can pass everything on.
+    let b = ollama(None, 40_960);
+    let conf = b.router.config.read().unwrap().providers["ollama"].clone();
+    for id in ["lmstudio", "my-server"] {
+        b.router.config.write().unwrap().providers.insert(id.into(), conf.clone());
+        let d = b.router.describe(&format!("{id}:gpt-oss:cloud"));
+        assert_eq!((&d["local"], &d["runs"]), (&json!(false), &json!("unknown")), "{id}");
+    }
+    // It is Ollama after all.
+    b.fake.native.lock().unwrap().insert("tags".into(), json!({"models": far("x:1", "https://ollama.com")}));
+    let again = touchdown_core::Router::new(b.router.home().clone(), b.router.config.read().unwrap().clone());
+    let d = again.describe("my-server:x:1");
+    assert_eq!((&d["runs"], &d["provider"]), (&json!("cloud"), &json!("Ollama")));
+}
+
+/// Ollama says it in one of two ways, and a program in front of it can refuse as well.
+#[test]
+fn ollama_without_a_sign_in_is_not_about_a_key() {
+    // For a cloud name, as Ollama writes it itself. For another name it loses the address on the way.
+    let own = json!({"error": "unauthorized", "signin_url": "https://ollama.com/connect?name=x&key=y"});
+    let passed_on =
+        json!({"error": {"message": "unauthorized", "type": "api_error", "param": null, "code": null}});
+    let ask = |provider: &str, model: &str, tags: Option<Value>, body: &Value, key: Option<&str>| {
+        let body = body.to_string();
+        let b = Bed::new(&[("a.txt", "x")], move |_| Reply::Raw(401, body.clone()));
+        if let Some(t) = tags {
+            b.fake.native.lock().unwrap().insert("tags".into(), json!({"models": t}));
+        }
+        let conf =
+            touchdown_core::config::ProviderConfig { base_url: b.fake.url.clone(), ..Default::default() };
+        b.router.config.write().unwrap().providers.insert(provider.into(), conf);
+        if let Some(k) = key {
+            b.router.home().save_key(provider, Some(&touchdown_models::Secret::new(k))).unwrap();
+        }
+        let mut a = b.agent();
+        a.choice = format!("{provider}:{model}");
+        let words = a.turn("hello").unwrap_err().to_string();
+        (words, a.failure.unwrap().code)
+    };
+    let list =
+        || Some(json!([{"name": "qwen3:8b"}, {"name": "mine:8b", "remote_host": "https://ollama.com"}]));
+    for (provider, model, tags, body, key) in [
+        ("ollama", "gpt-oss:cloud", list(), &own, None),
+        ("ollama", "gpt-oss:cloud", None, &own, None),
+        ("ollama", "mine:8b", list(), &passed_on, None),
+        ("my-server", "mine:8b", list(), &passed_on, None),
+        // Ollama does not pass the user's key on to its servers.
+        ("ollama", "mine:8b", list(), &passed_on, Some("made_up_key")),
+    ] {
+        let (words, code) = ask(provider, model, tags, body, key);
+        let want = format!(
+            "Ollama runs {model} on its own servers and needs you to sign in. Run `ollama signin` in a terminal, then try again."
+        );
+        assert_eq!((words, code.as_str()), (want, "ollama_signin"));
+    }
+    // It may be the one or the other. Both are said, and neither is claimed.
+    for (model, tags) in [("qwen3:8b", list()), ("qwen3:8b", None), ("mine:8b", None)] {
+        let (words, code) = ask("ollama", model, tags, &passed_on, None);
+        let both =
+            format!("If {model} runs on Ollama's servers, sign in with `ollama signin` in a terminal.");
+        assert!(words.starts_with("Ollama refused this request.") && words.contains(&both), "{words}");
+        assert!(words.ends_with("/v1 asks for a key.") && !words.contains("did not accept"), "{words}");
+        assert_eq!(code, "ollama_signin");
+    }
+    // A model here, and a key that the user gave. Ollama itself asks for none, so something else did.
+    let (words, _) = ask("ollama", "qwen3:8b", list(), &passed_on, Some("made_up_key"));
+    assert!(words.contains("did not accept the API key"), "{words}");
+}
+
 /// A long conversation moves to a small model that is loaded already. Nothing may be sent that Ollama cuts.
 #[test]
 fn a_long_conversation_fits_before_ollama_sees_it() {

@@ -1,0 +1,69 @@
+{
+  "manifest_version": 3,
+  "name": "Touchdown",
+  "version": "0.1.0",
+  "description": "Give your browser a task and choose the model that does it. Open source, with your own keys.",
+  "homepage_url": "https://github.com/deepvariance/touchdown",
+  "minimum_chrome_version": "125",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmCg16LjBDyUzaZHtXC6VSjM/7/fV5y9Mg3uHn7reAqIBYdY+GW5Mm/7Cl5Yi4Lj4dHJ0eVkcaSTn60dDBbHi7CcENGDCloxOQ2tAycRH1UQ7FJmxGEMGUFF9JyDlrTKSGS78w+yi1axKFkVKAqs83UnGbmWdMksEiGgXYJt8yehm4xKkFxqUlvcoCmmvkFKImeDMU6xuvbSa9GGrQ3FBz1nfFJEbvpirq8GEVE3xkZfqz/QsQbmKdW17B4SD85MotOpWRLelpyHowaJodfYT5rCPR1wNr3TZqUs4AvryNonC47x4FcGBElEhEQNB5mlCNwMT6cUAiyFQSkRGkF7WewIDAQAB",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Touchdown",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "panel/panel.html"
+  },
+  "permissions": [
+    "activeTab",
+    "debugger",
+    "declarativeNetRequest",
+    "nativeMessaging",
+    "scripting",
+    "sidePanel",
+    "storage",
+    "tabGroups"
+  ],
+  "optional_permissions": [
+    "downloads",
+    "notifications"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "externally_connectable": {
+    "ids": [],
+    "matches": []
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      }
+    },
+    "stop": {
+      "suggested_key": {
+        "default": "Alt+Shift+X"
+      },
+      "description": "Stop Touchdown"
+    }
+  }
+}
